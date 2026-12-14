@@ -1,0 +1,168 @@
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const childProcess = require('child_process');
+
+const SOURCE_EXTENSIONS = ['.c', '.scl', '.sclang'];
+const ANSI_ESCAPE = /\x1b\[[0-9;]*m/g;
+
+function findTool(toolchainPath, toolName) {
+    const executable = process.platform === 'win32' ? `${toolName}.exe` : toolName;
+    const candidates = [
+        path.join(toolchainPath, 'bin', executable),
+        path.join(toolchainPath, executable)
+    ];
+    return candidates.find(candidate => fs.existsSync(candidate)) || candidates[0];
+}
+
+function buildEnvironment(toolchainPath, msys2BinPath) {
+    const environment = { ...process.env };
+    const pathKey = Object.keys(environment).find(key => key.toLowerCase() === 'path') || 'PATH';
+    const entries = [path.join(toolchainPath, 'bin')];
+    if (process.platform === 'win32' && msys2BinPath) {
+        entries.push(msys2BinPath);
+    }
+    if (environment[pathKey]) {
+        entries.push(environment[pathKey]);
+    }
+    environment[pathKey] = entries.filter(Boolean).join(path.delimiter);
+    return environment;
+}
+
+function runProcess(command, args, options) {
+    const { cwd, env } = options || {};
+    return new Promise(resolve => {
+        let child;
+        try {
+            child = childProcess.spawn(command, args, {
+                cwd,
+                env,
+                windowsHide: true
+            });
+        } catch (error) {
+            resolve({
+                code: -1,
+                signal: null,
+                stdout: '',
+                stderr: String(error && error.stack ? error.stack : error),
+                spawnError: error
+            });
+            return;
+        }
+
+        let stdout = '';
+        let stderr = '';
+        let settled = false;
+        const finish = result => {
+            if (!settled) {
+                settled = true;
+                resolve(result);
+            }
+        };
+
+        child.stdout.setEncoding('utf8');
+        child.stderr.setEncoding('utf8');
+        child.stdout.on('data', chunk => {
+            stdout += chunk;
+        });
+        child.stderr.on('data', chunk => {
+            stderr += chunk;
+        });
+        child.on('error', error => {
+            finish({
+                code: -1,
+                signal: null,
+                stdout,
+                stderr,
+                spawnError: error
+            });
+        });
+        child.on('close', (code, signal) => {
+            finish({ code, signal, stdout, stderr });
+        });
+    });
+}
+
+function parseDiagnostics(text, cwd) {
+    const diagnostics = [];
+    const diagnosticPattern =
+        /^(.+?):(\d+)(?::(\d+))?:\s*(fatal error|error|warning|note):\s*(.*)$/;
+    const lines = String(text || '').replace(ANSI_ESCAPE, '').split(/\r?\n/);
+
+    for (const line of lines) {
+        const match = diagnosticPattern.exec(line);
+        if (!match) {
+            continue;
+        }
+        let file = match[1].trim();
+        if (!path.isAbsolute(file) && cwd) {
+            file = path.resolve(cwd, file);
+        }
+        const severity =
+            match[4] === 'warning' ? 'warning' :
+            match[4] === 'note' ? 'note' : 'error';
+        diagnostics.push({
+            file,
+            line: Math.max(1, parseInt(match[2], 10)),
+            column: Math.max(1, parseInt(match[3] || '1', 10)),
+            severity,
+            message: match[5].trim()
+        });
+    }
+    return diagnostics;
+}
+
+function resolveOutputDirectory(value, sourceDir, workspaceFolder) {
+    let directory = (value || 'build').trim() || 'build';
+    directory = directory.replace(/\$\{workspaceFolder\}/g, workspaceFolder || sourceDir);
+    directory = directory.replace(/\$\{fileDirname\}/g, sourceDir);
+    return path.isAbsolute(directory)
+        ? path.normalize(directory)
+        : path.join(sourceDir, directory);
+}
+
+function getOutputPaths(sourcePath, outputDirectory, workspaceFolder) {
+    const sourceDir = path.dirname(sourcePath);
+    const sourceExt = path.extname(sourcePath);
+    const baseName = path.basename(sourcePath, sourceExt);
+    const outDir = resolveOutputDirectory(outputDirectory, sourceDir, workspaceFolder);
+    return {
+        sourceDir,
+        outDir,
+        elfPath: path.join(outDir, `${baseName}.elf`),
+        hexPath: path.join(outDir, `${baseName}.hex`)
+    };
+}
+
+function buildCompilerArguments(options) {
+    const {
+        mcu,
+        optimization,
+        extraFlags,
+        outputPath,
+        sourcePath
+    } = options;
+    return [
+        '-x', 'c',
+        `-mmcu=${mcu}`,
+        optimization,
+        '-Wall',
+        '-fsclang',
+        '-fdiagnostics-color=never',
+        ...(extraFlags || []),
+        '-o', outputPath,
+        sourcePath
+    ];
+}
+
+module.exports = {
+    SOURCE_EXTENSIONS,
+    findTool,
+    buildEnvironment,
+    runProcess,
+    parseDiagnostics,
+    resolveOutputDirectory,
+    getOutputPaths,
+    buildCompilerArguments
+};

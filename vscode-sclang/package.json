@@ -1,0 +1,180 @@
+{
+  "name": "sclang",
+  "displayName": "SClang",
+  "description": "SClang (StainlessClang) language support for VS Code: syntax highlighting and one-click AVR builds.",
+  "version": "0.1.1",
+  "publisher": "sclang",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Compilers"
+  ],
+  "keywords": [
+    "SClang",
+    "StainlessClang",
+    "AVR",
+    "ATmega328PB",
+    "avr-gcc"
+  ],
+  "main": "./src/extension.js",
+  "activationEvents": [
+    "onLanguage:sclang",
+    "onLanguage:c",
+    "onLanguage:cpp",
+    "onCommand:sclang.buildActive",
+    "onCommand:sclang.selectMcu",
+    "onCommand:sclang.clean"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "sclang",
+        "aliases": [
+          "SClang",
+          "StainlessClang",
+          "sclang"
+        ],
+        "extensions": [
+          ".scl",
+          ".sclang"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "sclang",
+        "scopeName": "source.sclang",
+        "path": "./syntaxes/sclang.tmLanguage.json"
+      },
+      {
+        "scopeName": "source.sclang.injection",
+        "path": "./syntaxes/sclang.injection.tmLanguage.json",
+        "injectTo": [
+          "source.sclang",
+          "source.c",
+          "source.cpp"
+        ]
+      }
+    ],
+    "commands": [
+      {
+        "command": "sclang.buildActive",
+        "title": "Build Active File",
+        "category": "SClang",
+        "icon": "$(play)"
+      },
+      {
+        "command": "sclang.selectMcu",
+        "title": "Select MCU",
+        "category": "SClang"
+      },
+      {
+        "command": "sclang.clean",
+        "title": "Clean Build Output",
+        "category": "SClang",
+        "icon": "$(trash)"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "sclang.buildActive",
+          "when": "resourceLangId == sclang",
+          "group": "navigation@1"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "sclang.buildActive",
+          "when": "resourceLangId == sclang || resourceLangId == c",
+          "group": "sclang@1"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "sclang.buildActive",
+          "when": "resourceLangId == sclang || resourceLangId == c",
+          "group": "sclang@1"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "sclang.buildActive",
+        "key": "ctrl+alt+b",
+        "when": "editorLangId == sclang || editorLangId == c"
+      }
+    ],
+    "configuration": {
+      "title": "SClang",
+      "properties": {
+        "sclang.toolchainPath": {
+          "type": "string",
+          "default": "C:\\sclang-toolchain",
+          "scope": "resource",
+          "description": "SClang AVR toolchain root. The compiler is expected at <root>/bin/avr-gcc.exe and objcopy at <root>/bin/avr-objcopy.exe."
+        },
+        "sclang.msys2BinPath": {
+          "type": "string",
+          "default": "C:\\msys64\\usr\\bin",
+          "scope": "machine",
+          "description": "Directory containing the MSYS2 runtime DLLs required by the SClang toolchain on Windows."
+        },
+        "sclang.mcu": {
+          "type": "string",
+          "default": "atmega328pb",
+          "scope": "resource",
+          "description": "AVR8 microcontroller passed to the compiler as -mmcu=<value>."
+        },
+        "sclang.optimization": {
+          "type": "string",
+          "enum": [
+            "-O0",
+            "-O1",
+            "-O2",
+            "-O3",
+            "-Os",
+            "-Og"
+          ],
+          "default": "-Os",
+          "scope": "resource",
+          "description": "Optimization flag for the compiler."
+        },
+        "sclang.extraCompilerFlags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "scope": "resource",
+          "description": "Additional flags appended before the source file, for example -DF_CPU=16000000UL or -I${workspaceFolder}/include."
+        },
+        "sclang.outputDirectory": {
+          "type": "string",
+          "default": "build",
+          "scope": "resource",
+          "description": "Output directory. Relative paths are resolved against the source file directory. ${workspaceFolder} and ${fileDirname} are expanded."
+        },
+        "sclang.generateHex": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "description": "Generate an Intel HEX file in addition to the ELF file."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "test": "node test/test.js",
+    "package": "vsce package"
+  },
+  "devDependencies": {
+    "@vscode/vsce": "^4.1.1",
+    "vscode-oniguruma": "^2.0.1",
+    "vscode-textmate": "^9.4.1"
+  }
+}

@@ -1,0 +1,7 @@
+.vscode/**
+.gitignore
+node_modules/**
+tools/**
+test/**
+package-lock.json
+*.vsix

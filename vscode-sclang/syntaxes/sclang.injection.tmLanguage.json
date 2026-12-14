@@ -1,0 +1,34 @@
+{
+  "name": "SClang C/C++ injection",
+  "scopeName": "source.sclang.injection",
+  "injectionSelector": "L:source.sclang - string - comment, L:source.c - string - comment, L:source.cpp - string - comment",
+  "patterns": [
+    {
+      "include": "#sclang-this"
+    },
+    {
+      "include": "#sclang-qualified-method"
+    }
+  ],
+  "repository": {
+    "sclang-this": {
+      "name": "variable.language.this.sclang",
+      "match": "\\bthis\\b"
+    },
+    "sclang-qualified-method": {
+      "name": "meta.method.sclang",
+      "match": "\\b([A-Za-z_][A-Za-z0-9_]*)\\s*(::)\\s*([A-Za-z_][A-Za-z0-9_]*)\\s*(?=\\()",
+      "captures": {
+        "1": {
+          "name": "entity.name.type.sclang"
+        },
+        "2": {
+          "name": "punctuation.separator.scope-resolution.sclang"
+        },
+        "3": {
+          "name": "entity.name.function.sclang"
+        }
+      }
+    }
+  }
+}

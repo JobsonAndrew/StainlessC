@@ -2356,11 +2356,11 @@ c_parser_maybe_reclassify_token (c_parser *parser)
     }
 }
 
-/* Return the function declarator of an AvriC method definition, i.e. the
+/* Return the function declarator of an SClang method definition, i.e. the
    cdk_function node whose direct declarator names the method.  */
 
 static struct c_declarator *
-c_parser_avric_method_declarator (struct c_declarator *declarator)
+c_parser_sclang_method_declarator (struct c_declarator *declarator)
 {
   for (; declarator; declarator = declarator->declarator)
     if (declarator->kind == cdk_function)
@@ -2379,15 +2379,15 @@ c_parser_avric_method_declarator (struct c_declarator *declarator)
    parameter.  */
 
 static bool
-c_parser_avric_prepare_method_definition (struct c_declarator *declarator,
+c_parser_sclang_prepare_method_definition (struct c_declarator *declarator,
 					  tree method)
 {
   struct c_declarator *fn
-    = c_parser_avric_method_declarator (declarator);
+    = c_parser_sclang_method_declarator (declarator);
   if (fn == NULL)
     {
       error_at (DECL_SOURCE_LOCATION (method),
-		"invalid AvriC method definition");
+		"invalid SClang method definition");
       return false;
     }
 
@@ -2408,7 +2408,7 @@ c_parser_avric_prepare_method_definition (struct c_declarator *declarator,
       && TREE_CODE (TREE_VALUE (args->types)) == IDENTIFIER_NODE)
     {
       error_at (id->id_loc,
-		"AvriC method definition requires a prototype");
+		"SClang method definition requires a prototype");
       return false;
     }
 
@@ -2416,7 +2416,7 @@ c_parser_avric_prepare_method_definition (struct c_declarator *declarator,
   if (TREE_CODE (fn_type) != FUNCTION_TYPE
       || TYPE_ARG_TYPES (fn_type) == NULL_TREE)
     {
-      error_at (id->id_loc, "AvriC method declaration is invalid");
+      error_at (id->id_loc, "SClang method declaration is invalid");
       return false;
     }
 
@@ -2436,7 +2436,7 @@ c_parser_avric_prepare_method_definition (struct c_declarator *declarator,
   tree asm_name = DECL_ASSEMBLER_NAME (method);
   if (asm_name == NULL_TREE)
     {
-      error_at (id->id_loc, "AvriC method has no assembler name");
+      error_at (id->id_loc, "SClang method has no assembler name");
       return false;
     }
   id->u.id.id = asm_name;
@@ -2563,8 +2563,8 @@ c_parser_declaration_or_fndef (c_parser *parser, bool fndef_ok,
   bool diagnosed_no_specs = false;
   location_t here = c_parser_peek_token (parser)->location;
   tree result = NULL_TREE;
-  tree avric_method = NULL_TREE;
-  location_t avric_method_loc = UNKNOWN_LOCATION;
+  tree sclang_method = NULL_TREE;
+  location_t sclang_method_loc = UNKNOWN_LOCATION;
 
   add_debug_begin_stmt (c_parser_peek_token (parser)->location);
 
@@ -2889,18 +2889,18 @@ c_parser_declaration_or_fndef (c_parser *parser, bool fndef_ok,
     warning_at (here, OPT_Wattributes,
 		"%<assume%> attribute not followed by %<;%>");
 
-  /* AvriC out-of-line method definition:
+  /* SClang out-of-line method definition:
        return-type Struct::method (parameters) { ... }
      Resolve the structure and method now; the identifier parsed below is
      rewritten to the method's assembler name.  */
-  if (flag_avric
+  if (flag_sclang
       && c_parser_next_token_is (parser, CPP_NAME)
       && c_parser_peek_2nd_token (parser)->type == CPP_SCOPE)
     {
       c_token *type_tok = c_parser_peek_token (parser);
       tree type_id = type_tok->value;
       location_t type_loc = type_tok->location;
-      tree type = c_avric_lookup_type (type_id);
+      tree type = c_sclang_lookup_type (type_id);
 
       c_parser_consume_token (parser);
       c_parser_consume_token (parser);
@@ -2918,9 +2918,9 @@ c_parser_declaration_or_fndef (c_parser *parser, bool fndef_ok,
 	}
 
       c_token *method_tok = c_parser_peek_token (parser);
-      avric_method_loc = method_tok->location;
-      avric_method = lookup_method (type, method_tok->value);
-      if (avric_method == NULL_TREE)
+      sclang_method_loc = method_tok->location;
+      sclang_method = lookup_method (type, method_tok->value);
+      if (sclang_method == NULL_TREE)
 	{
 	  error_at (method_tok->location,
 		    "%qT has no method named %qE", type,
@@ -3004,17 +3004,17 @@ c_parser_declaration_or_fndef (c_parser *parser, bool fndef_ok,
 	    d = d->declarator;
 	  underspec_name = d->u.id.id;
 	}
-      if (avric_method)
+      if (sclang_method)
 	{
 	  if (c_parser_next_token_is_not (parser, CPP_OPEN_BRACE))
 	    {
-	      error_at (avric_method_loc,
-			"AvriC method declaration must have a body");
+	      error_at (sclang_method_loc,
+			"SClang method declaration must have a body");
 	      c_parser_skip_to_end_of_block_or_statement (parser);
 	      return result;
 	    }
-	  if (!c_parser_avric_prepare_method_definition (declarator,
-							 avric_method))
+	  if (!c_parser_sclang_prepare_method_definition (declarator,
+							 sclang_method))
 	    {
 	      c_parser_skip_to_end_of_block_or_statement (parser);
 	      return result;
@@ -3419,12 +3419,12 @@ c_parser_declaration_or_fndef (c_parser *parser, bool fndef_ok,
 	  break;
 	}
 
-      if (avric_method)
+      if (sclang_method)
 	{
 	  if (!comptypes (TREE_TYPE (current_function_decl),
-			  TREE_TYPE (avric_method)))
-	    error_at (avric_method_loc,
-		      "AvriC method definition does not match its declaration");
+			  TREE_TYPE (sclang_method)))
+	    error_at (sclang_method_loc,
+		      "SClang method definition does not match its declaration");
 	}
 
       if (DECL_DECLARED_INLINE_P (current_function_decl))
@@ -14131,7 +14131,7 @@ c_parser_postfix_expression_after_primary (c_parser *parser,
   vec<tree, va_gc> *exprlist;
   vec<tree, va_gc> *origtypes = NULL;
   vec<location_t> arg_loc = vNULL;
-  tree avric_method_receiver = NULL_TREE;
+  tree sclang_method_receiver = NULL_TREE;
   location_t start;
   location_t finish;
 
@@ -14213,18 +14213,18 @@ c_parser_postfix_expression_after_primary (c_parser *parser,
 					     &arg_loc, &literal_zero_mask);
 	    parens.skip_until_found_close (parser);
 	  }
-	  /* The receiver of an AvriC method call is passed as a hidden
+	  /* The receiver of an SClang method call is passed as a hidden
 	     first argument.  It was stashed by the member-reference case
 	     when the method name was resolved.  */
-	  if (avric_method_receiver != NULL_TREE)
+	  if (sclang_method_receiver != NULL_TREE)
 	    {
 	      if (exprlist == NULL)
 		exprlist = make_tree_vector ();
-	      vec_safe_insert (exprlist, 0, avric_method_receiver);
+	      vec_safe_insert (exprlist, 0, sclang_method_receiver);
 	      if (origtypes != NULL)
 		vec_safe_insert (origtypes, 0, NULL_TREE);
 	      arg_loc.safe_insert (0, expr.get_location ());
-	      avric_method_receiver = NULL_TREE;
+	      sclang_method_receiver = NULL_TREE;
 	    }
 	  orig_expr = expr;
 	  mark_exp_read (expr.value);
@@ -14305,7 +14305,7 @@ c_parser_postfix_expression_after_primary (c_parser *parser,
 	  start = expr.get_start ();
 	  finish = c_parser_peek_token (parser)->get_finish ();
 	  c_parser_consume_token (parser);
-	  if (flag_avric
+	  if (flag_sclang
 	      && RECORD_OR_UNION_TYPE_P (TREE_TYPE (expr.value)))
 	    {
 	      tree method = lookup_field (TREE_TYPE (expr.value), ident)
@@ -14315,7 +14315,7 @@ c_parser_postfix_expression_after_primary (c_parser *parser,
 		{
 		  if (c_parser_next_token_is_not (parser, CPP_OPEN_PAREN))
 		    {
-		      error_at (comp_loc, "AvriC method %qE must be called",
+		      error_at (comp_loc, "SClang method %qE must be called",
 				ident);
 		      expr.set_error ();
 		      expr.original_code = ERROR_MARK;
@@ -14326,7 +14326,7 @@ c_parser_postfix_expression_after_primary (c_parser *parser,
 		  if (!lvalue_p (expr.value))
 		    {
 		      error_at (op_loc,
-				"cannot call AvriC method %qE on a non-lvalue",
+				"cannot call SClang method %qE on a non-lvalue",
 				ident);
 		      expr.set_error ();
 		      expr.original_code = ERROR_MARK;
@@ -14335,7 +14335,7 @@ c_parser_postfix_expression_after_primary (c_parser *parser,
 		      return expr;
 		    }
 		  mark_exp_read (expr.value);
-		  avric_method_receiver
+		  sclang_method_receiver
 		    = build_fold_addr_expr_loc (op_loc, expr.value);
 		  expr.value = method;
 		  set_c_expr_source_range (&expr, start, finish);
@@ -14384,29 +14384,29 @@ c_parser_postfix_expression_after_primary (c_parser *parser,
 	  finish = c_parser_peek_token (parser)->get_finish ();
 	  c_parser_consume_token (parser);
 	  {
-	    tree avric_pointer = expr.value;
-	    tree avric_object = build_indirect_ref (op_loc, avric_pointer,
+	    tree sclang_pointer = expr.value;
+	    tree sclang_object = build_indirect_ref (op_loc, sclang_pointer,
 						    RO_ARROW);
-	    if (flag_avric
-		&& RECORD_OR_UNION_TYPE_P (TREE_TYPE (avric_object)))
+	    if (flag_sclang
+		&& RECORD_OR_UNION_TYPE_P (TREE_TYPE (sclang_object)))
 	      {
-		tree method = lookup_field (TREE_TYPE (avric_object), ident)
+		tree method = lookup_field (TREE_TYPE (sclang_object), ident)
 			      ? NULL_TREE
-			      : lookup_method (TREE_TYPE (avric_object), ident);
+			      : lookup_method (TREE_TYPE (sclang_object), ident);
 		if (method != NULL_TREE)
 		  {
 		    if (c_parser_next_token_is_not (parser, CPP_OPEN_PAREN))
 		      {
 			error_at (comp_loc,
-				  "AvriC method %qE must be called", ident);
+				  "SClang method %qE must be called", ident);
 			expr.set_error ();
 			expr.original_code = ERROR_MARK;
 			expr.original_type = NULL;
 			expr.m_decimal = 0;
 			return expr;
 		      }
-		    mark_exp_read (avric_pointer);
-		    avric_method_receiver = avric_pointer;
+		    mark_exp_read (sclang_pointer);
+		    sclang_method_receiver = sclang_pointer;
 		    expr.value = method;
 		    set_c_expr_source_range (&expr, start, finish);
 		    expr.original_code = ERROR_MARK;
@@ -14415,7 +14415,7 @@ c_parser_postfix_expression_after_primary (c_parser *parser,
 		    break;
 		  }
 	      }
-	    expr.value = build_component_ref (op_loc, avric_object, ident,
+	    expr.value = build_component_ref (op_loc, sclang_object, ident,
 					      comp_loc, expr.get_location ());
 	  }
 	  set_c_expr_source_range (&expr, start, finish);

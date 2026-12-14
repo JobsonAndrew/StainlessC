@@ -3029,7 +3029,7 @@ lookup_field (const_tree type, tree component)
   return tree_cons (NULL_TREE, field, NULL_TREE);
 }
 
-/* Return the AvriC method of TYPE named NAME, or NULL_TREE if there is
+/* Return the SClang method of TYPE named NAME, or NULL_TREE if there is
    none.  Methods are stored separately from fields, so they never take
    part in structure layout.  */
 

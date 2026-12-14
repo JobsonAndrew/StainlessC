@@ -1,4 +1,4 @@
-/* AvriC example: methods declared in a struct.  */
+/* SClang example: methods declared in a struct.  */
 
 struct Point {
     int x;

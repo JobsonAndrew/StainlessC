@@ -1749,10 +1749,6 @@ fassume-sane-operators-new-delete
 C++ ObjC++ Optimization Var(flag_assume_sane_operators_new_delete) Init(1)
 Assume C++ replaceable global operators new, new[], delete, delete[] don't read or write visible global state.
 
-favric
-C Var(flag_avric) Init(1)
-Enable methods in C structs (AvriC language extensions).
-
 ; Define extra predefined macros for use in libgcc.
 fbuilding-libgcc
 C ObjC C++ ObjC++ Undocumented Var(flag_building_libgcc)
@@ -2376,6 +2372,10 @@ Removed in GCC 10.  This switch has no effect.
 frtti
 C++ ObjC++ Optimization Var(flag_rtti) Init(1)
 Generate run time type descriptor information.
+
+fsclang
+C Var(flag_sclang) Init(1)
+Enable methods in C structs (SClang language extensions).
 
 fsearch-include-path
 C ObjC C++ ObjC++

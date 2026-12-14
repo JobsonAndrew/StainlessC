@@ -4636,12 +4636,12 @@ lookup_name (tree name)
   return NULL_TREE;
 }
 
-/* Resolve NAME in an AvriC method qualifier such as "Point::sum".
+/* Resolve NAME in an SClang method qualifier such as "Point::sum".
    NAME may be a typedef or a struct/union tag.  Return the canonical
    record or union type, or NULL_TREE if NAME does not name one.  */
 
 tree
-c_avric_lookup_type (tree name)
+c_sclang_lookup_type (tree name)
 {
   tree decl = lookup_name (name);
   tree type = NULL_TREE;
@@ -8153,10 +8153,10 @@ grokdeclarator (const struct c_declarator *declarator,
 	gcc_assert (storage_class == csc_none && !threadp
 		    && !declspecs->inline_p && !declspecs->noreturn_p);
 
-	/* Structure field.  In AvriC a function declaration is a method
+	/* Structure field.  In SClang a function declaration is a method
 	   rather than a field.  */
 
-	if (flag_avric && TREE_CODE (type) == FUNCTION_TYPE)
+	if (flag_sclang && TREE_CODE (type) == FUNCTION_TYPE)
 	  {
 	    decl = build_decl (declarator->id_loc,
 			       FUNCTION_DECL, declarator->u.id.id, type);
@@ -9140,7 +9140,7 @@ grokfield (location_t loc,
 			  width ? &width : NULL, decl_attrs, expr, NULL,
 			  DEPRECATED_NORMAL);
 
-  /* AvriC method declarations are not fields and need no field
+  /* SClang method declarations are not fields and need no field
      finalization.  */
   if (value != NULL_TREE && TREE_CODE (value) == FUNCTION_DECL)
     return value;
@@ -9670,7 +9670,7 @@ c_fixup_may_alias (tree type)
    collisions between equally named methods of different structs.  */
 
 static tree
-avric_method_assembler_name (tree type, tree method)
+sclang_method_assembler_name (tree type, tree method)
 {
   const char *type_name = NULL;
   tree tag = c_type_tag (type);
@@ -9689,7 +9689,7 @@ avric_method_assembler_name (tree type, tree method)
     }
 
   const char *method_name = IDENTIFIER_POINTER (DECL_NAME (method));
-  char *buf = xasprintf ("__avric_%zu_%s_%zu_%s",
+  char *buf = xasprintf ("__sclang_%zu_%s_%zu_%s",
 			 strlen (type_name), type_name,
 			 strlen (method_name), method_name);
   tree asm_name = get_identifier (buf);
@@ -9698,7 +9698,7 @@ avric_method_assembler_name (tree type, tree method)
   return asm_name;
 }
 
-/* Complete the AvriC methods of record T.  METHODLIST and FIELDLIST are
+/* Complete the SClang methods of record T.  METHODLIST and FIELDLIST are
    the two parts of the declaration list that was parsed inside the
    structure; methods are not fields.  Give every method its hidden
    object pointer, its assembler name, and report duplicate names.
@@ -9714,7 +9714,7 @@ finish_struct_methods (tree t, tree fieldlist, tree methodlist)
     {
       for (tree method = methodlist; method; method = DECL_CHAIN (method))
 	error_at (DECL_SOURCE_LOCATION (method),
-		  "AvriC methods are only supported in structs");
+		  "SClang methods are only supported in structs");
       return NULL_TREE;
     }
 
@@ -9724,7 +9724,7 @@ finish_struct_methods (tree t, tree fieldlist, tree methodlist)
       if (name == NULL_TREE)
 	{
 	  error_at (DECL_SOURCE_LOCATION (method),
-		    "AvriC method has no name");
+		    "SClang method has no name");
 	  continue;
 	}
 
@@ -9733,7 +9733,7 @@ finish_struct_methods (tree t, tree fieldlist, tree methodlist)
 	if (DECL_NAME (other) == name)
 	  {
 	    error_at (DECL_SOURCE_LOCATION (other),
-		      "duplicate AvriC method %qE", name);
+		      "duplicate SClang method %qE", name);
 	    break;
 	  }
 
@@ -9741,7 +9741,7 @@ finish_struct_methods (tree t, tree fieldlist, tree methodlist)
 	if (DECL_NAME (field) == name)
 	  {
 	    error_at (DECL_SOURCE_LOCATION (field),
-		      "field %qE has the same name as an AvriC method",
+		      "field %qE has the same name as an SClang method",
 		      name);
 	    break;
 	  }
@@ -9766,7 +9766,7 @@ finish_struct_methods (tree t, tree fieldlist, tree methodlist)
 	  && TREE_CODE (TREE_VALUE (args)) == IDENTIFIER_NODE)
 	{
 	  error_at (DECL_SOURCE_LOCATION (method),
-		    "AvriC method definition requires a prototype");
+		    "SClang method definition requires a prototype");
 	  TREE_TYPE (method) = error_mark_node;
 	  continue;
 	}
@@ -9782,7 +9782,7 @@ finish_struct_methods (tree t, tree fieldlist, tree methodlist)
       TREE_TYPE (method) = new_type;
       DECL_CONTEXT (method) = t;
       SET_DECL_ASSEMBLER_NAME (method,
-			       avric_method_assembler_name (t, method));
+			       sclang_method_assembler_name (t, method));
     }
 
   return methodlist;
@@ -9805,9 +9805,9 @@ finish_struct (location_t loc, tree t, tree fieldlist, tree attributes,
   bool toplevel = file_scope == current_scope;
   tree methodlist = NULL_TREE;
 
-  /* AvriC method declarations occur in the same grammar position as
+  /* SClang method declarations occur in the same grammar position as
      fields.  Separate them before any field layout or field lookup.  */
-  if (flag_avric)
+  if (flag_sclang)
     for (tree *link = &fieldlist; *link; )
       {
 	tree decl = *link;

@@ -35,7 +35,7 @@ struct GTY(()) lang_type {
   /* In an ENUMERAL_TYPE, the min and max values.  */
   tree enum_min;
   tree enum_max;
-  /* In a RECORD_TYPE, the list of AvriC methods.  */
+  /* In a RECORD_TYPE, the list of SClang methods.  */
   tree methods;
   union maybe_objc_info {
     /* If not c_dialect_objc, this part is not even allocated.  */

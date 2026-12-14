@@ -3029,6 +3029,28 @@ lookup_field (const_tree type, tree component)
   return tree_cons (NULL_TREE, field, NULL_TREE);
 }
 
+/* Return the AvriC method of TYPE named NAME, or NULL_TREE if there is
+   none.  Methods are stored separately from fields, so they never take
+   part in structure layout.  */
+
+tree
+lookup_method (tree type, tree name)
+{
+  type = TYPE_MAIN_VARIANT (type);
+  if (!RECORD_OR_UNION_TYPE_P (type))
+    return NULL_TREE;
+
+  struct lang_type *lt = TYPE_LANG_SPECIFIC (type);
+  if (lt == NULL)
+    return NULL_TREE;
+
+  for (tree method = lt->methods; method; method = DECL_CHAIN (method))
+    if (DECL_NAME (method) == name)
+      return method;
+
+  return NULL_TREE;
+}
+
 /* Recursively append candidate IDENTIFIER_NODEs to CANDIDATES.  */
 
 static void

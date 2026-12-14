@@ -4636,6 +4636,34 @@ lookup_name (tree name)
   return NULL_TREE;
 }
 
+/* Resolve NAME in an AvriC method qualifier such as "Point::sum".
+   NAME may be a typedef or a struct/union tag.  Return the canonical
+   record or union type, or NULL_TREE if NAME does not name one.  */
+
+tree
+c_avric_lookup_type (tree name)
+{
+  tree decl = lookup_name (name);
+  tree type = NULL_TREE;
+
+  if (decl != NULL_TREE && TREE_CODE (decl) == TYPE_DECL)
+    type = TREE_TYPE (decl);
+
+  if (type == NULL_TREE)
+    {
+      if (tag_exists_p (RECORD_TYPE, name))
+	type = lookup_tag (RECORD_TYPE, name, false, NULL);
+      else if (tag_exists_p (UNION_TYPE, name))
+	type = lookup_tag (UNION_TYPE, name, false, NULL);
+    }
+
+  if (type != NULL_TREE
+      && (TREE_CODE (type) == RECORD_TYPE || TREE_CODE (type) == UNION_TYPE))
+    return TYPE_MAIN_VARIANT (type);
+
+  return NULL_TREE;
+}
+
 /* Similar to `lookup_name' but look only at the indicated scope.  */
 
 static tree
@@ -8125,51 +8153,64 @@ grokdeclarator (const struct c_declarator *declarator,
 	gcc_assert (storage_class == csc_none && !threadp
 		    && !declspecs->inline_p && !declspecs->noreturn_p);
 
-	/* Structure field.  It may not be a function.  */
+	/* Structure field.  In AvriC a function declaration is a method
+	   rather than a field.  */
 
-	if (TREE_CODE (type) == FUNCTION_TYPE)
+	if (flag_avric && TREE_CODE (type) == FUNCTION_TYPE)
 	  {
-	    error_at (loc, "field %qE declared as a function", name);
-	    type = c_build_pointer_type (type);
+	    decl = build_decl (declarator->id_loc,
+			       FUNCTION_DECL, declarator->u.id.id, type);
+	    decl = build_decl_attribute_variant (decl, decl_attr);
+	    DECL_EXTERNAL (decl) = 1;
+	    TREE_PUBLIC (decl) = 1;
 	  }
-	else if (TREE_CODE (type) != ERROR_MARK
-		 && !COMPLETE_OR_UNBOUND_ARRAY_TYPE_P (type))
+	else
 	  {
-	    if (name)
-	      error_at (loc, "field %qE has incomplete type", name);
-	    else
-	      error_at (loc, "unnamed field has incomplete type");
-	    type = error_mark_node;
-	  }
-	else if (TREE_CODE (type) == ARRAY_TYPE
-		 && TYPE_DOMAIN (type) == NULL_TREE)
-	  {
-	    /* We have a flexible array member through a typedef.
-	       Set suitable range.  Whether this is a correct position
-	       for a flexible array member will be determined elsewhere.  */
-	    if (!in_system_header_at (input_location))
-	      pedwarn_c90 (loc, OPT_Wpedantic, "ISO C90 does not "
-			   "support flexible array members");
-	    type = build_distinct_type_copy (TYPE_MAIN_VARIANT (type));
-	    TYPE_DOMAIN (type) = build_range_type (sizetype, size_zero_node,
-						   NULL_TREE);
-	    if (orig_qual_indirect == 0)
-	      orig_qual_type = NULL_TREE;
-	  }
-	if (type != error_mark_node
-	    && !verify_type_context (loc, TCTX_FIELD, type))
-	  type = error_mark_node;
+	    if (TREE_CODE (type) == FUNCTION_TYPE)
+	      {
+		error_at (loc, "field %qE declared as a function", name);
+		type = c_build_pointer_type (type);
+	      }
+	    else if (TREE_CODE (type) != ERROR_MARK
+		     && !COMPLETE_OR_UNBOUND_ARRAY_TYPE_P (type))
+	      {
+		if (name)
+		  error_at (loc, "field %qE has incomplete type", name);
+		else
+		  error_at (loc, "unnamed field has incomplete type");
+		type = error_mark_node;
+	      }
+	    else if (TREE_CODE (type) == ARRAY_TYPE
+		     && TYPE_DOMAIN (type) == NULL_TREE)
+	      {
+		/* We have a flexible array member through a typedef.
+		   Set suitable range.  Whether this is a correct position
+		   for a flexible array member will be determined elsewhere.  */
+		if (!in_system_header_at (input_location))
+		  pedwarn_c90 (loc, OPT_Wpedantic, "ISO C90 does not "
+			       "support flexible array members");
+		type = build_distinct_type_copy (TYPE_MAIN_VARIANT (type));
+		TYPE_DOMAIN (type) = build_range_type (sizetype,
+						       size_zero_node,
+						       NULL_TREE);
+		if (orig_qual_indirect == 0)
+		  orig_qual_type = NULL_TREE;
+	      }
+	    if (type != error_mark_node
+		&& !verify_type_context (loc, TCTX_FIELD, type))
+	      type = error_mark_node;
 
-	type = c_build_qualified_type (type, type_quals, orig_qual_type,
-				       orig_qual_indirect);
-	decl = build_decl (declarator->id_loc,
-			   FIELD_DECL, declarator->u.id.id, type);
-	DECL_NONADDRESSABLE_P (decl) = bitfield;
-	if (bitfield && !declarator->u.id.id)
-	  DECL_PADDING_P (decl) = 1;
+	    type = c_build_qualified_type (type, type_quals, orig_qual_type,
+					   orig_qual_indirect);
+	    decl = build_decl (declarator->id_loc,
+			       FIELD_DECL, declarator->u.id.id, type);
+	    DECL_NONADDRESSABLE_P (decl) = bitfield;
+	    if (bitfield && !declarator->u.id.id)
+	      DECL_PADDING_P (decl) = 1;
 
-	if (size_varies)
-	  C_DECL_VARIABLE_SIZE (decl) = 1;
+	    if (size_varies)
+	      C_DECL_VARIABLE_SIZE (decl) = 1;
+	  }
       }
     else if (TREE_CODE (type) == FUNCTION_TYPE)
       {
@@ -9099,6 +9140,11 @@ grokfield (location_t loc,
 			  width ? &width : NULL, decl_attrs, expr, NULL,
 			  DEPRECATED_NORMAL);
 
+  /* AvriC method declarations are not fields and need no field
+     finalization.  */
+  if (value != NULL_TREE && TREE_CODE (value) == FUNCTION_DECL)
+    return value;
+
   /* When this field has name, its type is a top level type, we should
      call verify_counted_by_for_top_anonymous_type.  */
   if (DECL_NAME (value) != NULL_TREE
@@ -9619,6 +9665,129 @@ c_fixup_may_alias (tree type)
       TYPE_REF_CAN_ALIAS_ALL (v) = true;
 }
 
+/* Return the assembler-level identifier used for METHOD of TYPE.
+   The encoding is deterministic across translation units and avoids
+   collisions between equally named methods of different structs.  */
+
+static tree
+avric_method_assembler_name (tree type, tree method)
+{
+  const char *type_name = NULL;
+  tree tag = c_type_tag (type);
+  char *anon_name = NULL;
+
+  if (tag != NULL_TREE)
+    type_name = IDENTIFIER_POINTER (tag);
+  else if (TYPE_NAME (type) != NULL_TREE
+	   && TREE_CODE (TYPE_NAME (type)) == TYPE_DECL
+	   && DECL_NAME (TYPE_NAME (type)) != NULL_TREE)
+    type_name = IDENTIFIER_POINTER (DECL_NAME (TYPE_NAME (type)));
+  else
+    {
+      anon_name = xasprintf ("anon_%u", (unsigned) TYPE_UID (type));
+      type_name = anon_name;
+    }
+
+  const char *method_name = IDENTIFIER_POINTER (DECL_NAME (method));
+  char *buf = xasprintf ("__avric_%zu_%s_%zu_%s",
+			 strlen (type_name), type_name,
+			 strlen (method_name), method_name);
+  tree asm_name = get_identifier (buf);
+  free (buf);
+  free (anon_name);
+  return asm_name;
+}
+
+/* Complete the AvriC methods of record T.  METHODLIST and FIELDLIST are
+   the two parts of the declaration list that was parsed inside the
+   structure; methods are not fields.  Give every method its hidden
+   object pointer, its assembler name, and report duplicate names.
+   Return the methods to attach to T, or NULL_TREE if they are invalid.  */
+
+static tree
+finish_struct_methods (tree t, tree fieldlist, tree methodlist)
+{
+  if (methodlist == NULL_TREE)
+    return NULL_TREE;
+
+  if (TREE_CODE (t) != RECORD_TYPE)
+    {
+      for (tree method = methodlist; method; method = DECL_CHAIN (method))
+	error_at (DECL_SOURCE_LOCATION (method),
+		  "AvriC methods are only supported in structs");
+      return NULL_TREE;
+    }
+
+  for (tree method = methodlist; method; method = DECL_CHAIN (method))
+    {
+      tree name = DECL_NAME (method);
+      if (name == NULL_TREE)
+	{
+	  error_at (DECL_SOURCE_LOCATION (method),
+		    "AvriC method has no name");
+	  continue;
+	}
+
+      for (tree other = DECL_CHAIN (method); other;
+	   other = DECL_CHAIN (other))
+	if (DECL_NAME (other) == name)
+	  {
+	    error_at (DECL_SOURCE_LOCATION (other),
+		      "duplicate AvriC method %qE", name);
+	    break;
+	  }
+
+      for (tree field = fieldlist; field; field = DECL_CHAIN (field))
+	if (DECL_NAME (field) == name)
+	  {
+	    error_at (DECL_SOURCE_LOCATION (field),
+		      "field %qE has the same name as an AvriC method",
+		      name);
+	    break;
+	  }
+    }
+
+  tree self_type = build_pointer_type (t);
+  for (tree method = methodlist; method; method = DECL_CHAIN (method))
+    {
+      tree fn_type = TREE_TYPE (method);
+      if (fn_type == error_mark_node
+	  || TREE_CODE (fn_type) != FUNCTION_TYPE
+	  || DECL_NAME (method) == NULL_TREE)
+	continue;
+
+      tree args = TYPE_ARG_TYPES (fn_type);
+      if (args == error_mark_node)
+	{
+	  TREE_TYPE (method) = error_mark_node;
+	  continue;
+	}
+      if (args != NULL_TREE
+	  && TREE_CODE (TREE_VALUE (args)) == IDENTIFIER_NODE)
+	{
+	  error_at (DECL_SOURCE_LOCATION (method),
+		    "AvriC method definition requires a prototype");
+	  TREE_TYPE (method) = error_mark_node;
+	  continue;
+	}
+
+      tree tail = args;
+      if (tail == NULL_TREE && !TYPE_NO_NAMED_ARGS_STDARG_P (fn_type))
+	tail = void_list_node;
+      tree new_args = tree_cons (NULL_TREE, self_type, tail);
+      tree new_type = build_function_type (TREE_TYPE (fn_type), new_args);
+      TYPE_NO_NAMED_ARGS_STDARG_P (new_type)
+	= TYPE_NO_NAMED_ARGS_STDARG_P (fn_type);
+
+      TREE_TYPE (method) = new_type;
+      DECL_CONTEXT (method) = t;
+      SET_DECL_ASSEMBLER_NAME (method,
+			       avric_method_assembler_name (t, method));
+    }
+
+  return methodlist;
+}
+
 /* Fill in the fields of a RECORD_TYPE or UNION_TYPE node, T.
    LOC is the location of the RECORD_TYPE or UNION_TYPE's definition.
    FIELDLIST is a chain of FIELD_DECL nodes for the fields.
@@ -9634,6 +9803,23 @@ finish_struct (location_t loc, tree t, tree fieldlist, tree attributes,
 {
   tree x;
   bool toplevel = file_scope == current_scope;
+  tree methodlist = NULL_TREE;
+
+  /* AvriC method declarations occur in the same grammar position as
+     fields.  Separate them before any field layout or field lookup.  */
+  if (flag_avric)
+    for (tree *link = &fieldlist; *link; )
+      {
+	tree decl = *link;
+	if (TREE_CODE (decl) == FUNCTION_DECL)
+	  {
+	    *link = DECL_CHAIN (decl);
+	    DECL_CHAIN (decl) = methodlist;
+	    methodlist = decl;
+	  }
+	else
+	  link = &DECL_CHAIN (decl);
+      }
 
   /* If this type was previously laid out as a forward reference,
      make sure we lay it out again.  */
@@ -9961,6 +10147,22 @@ finish_struct (location_t loc, tree t, tree fieldlist, tree attributes,
 	  }
       }
   }
+
+  if (methodlist)
+    {
+      methodlist = finish_struct_methods (t, fieldlist, methodlist);
+      if (methodlist)
+	{
+	  struct lang_type *lt = TYPE_LANG_SPECIFIC (t);
+	  if (lt == NULL)
+	    {
+	      lt = (struct lang_type *)
+		ggc_internal_cleared_alloc (sizeof (struct lang_type));
+	      TYPE_LANG_SPECIFIC (t) = lt;
+	    }
+	  lt->methods = methodlist;
+	}
+    }
 
   /* If this was supposed to be a transparent union, but we can't
      make it one, warn and turn off the flag.  */

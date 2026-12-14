@@ -47,6 +47,7 @@ along with GCC; see the file COPYING3.  If not see
 #include "cgraph.h"
 #include "attribs.h"
 #include "stor-layout.h"
+#include "fold-const.h"
 #include "varasm.h"
 #include "trans-mem.h"
 #include "c-family/c-pragma.h"
@@ -2355,6 +2356,93 @@ c_parser_maybe_reclassify_token (c_parser *parser)
     }
 }
 
+/* Return the function declarator of an AvriC method definition, i.e. the
+   cdk_function node whose direct declarator names the method.  */
+
+static struct c_declarator *
+c_parser_avric_method_declarator (struct c_declarator *declarator)
+{
+  for (; declarator; declarator = declarator->declarator)
+    if (declarator->kind == cdk_function)
+      {
+	struct c_declarator *inner = declarator->declarator;
+	while (inner && inner->kind == cdk_attrs)
+	  inner = inner->declarator;
+	if (inner && inner->kind == cdk_id)
+	  return declarator;
+      }
+  return NULL;
+}
+
+/* Prepare DECLARATOR for the definition of METHOD: rename the parsed
+   identifier to the method's assembler name and add the implicit "this"
+   parameter.  */
+
+static bool
+c_parser_avric_prepare_method_definition (struct c_declarator *declarator,
+					  tree method)
+{
+  struct c_declarator *fn
+    = c_parser_avric_method_declarator (declarator);
+  if (fn == NULL)
+    {
+      error_at (DECL_SOURCE_LOCATION (method),
+		"invalid AvriC method definition");
+      return false;
+    }
+
+  struct c_declarator *id = fn->declarator;
+  while (id->kind == cdk_attrs)
+    id = id->declarator;
+  if (id->kind != cdk_id || id->u.id.id != DECL_NAME (method))
+    {
+      error_at (id->id_loc, "expected method name %qE",
+		DECL_NAME (method));
+      return false;
+    }
+
+  struct c_arg_info *args = fn->u.arg_info;
+  if (args == NULL || args->types == error_mark_node)
+    return false;
+  if (args->types != NULL_TREE
+      && TREE_CODE (TREE_VALUE (args->types)) == IDENTIFIER_NODE)
+    {
+      error_at (id->id_loc,
+		"AvriC method definition requires a prototype");
+      return false;
+    }
+
+  tree fn_type = TREE_TYPE (method);
+  if (TREE_CODE (fn_type) != FUNCTION_TYPE
+      || TYPE_ARG_TYPES (fn_type) == NULL_TREE)
+    {
+      error_at (id->id_loc, "AvriC method declaration is invalid");
+      return false;
+    }
+
+  tree self_type = TREE_VALUE (TYPE_ARG_TYPES (fn_type));
+  tree self = build_decl (DECL_SOURCE_LOCATION (method), PARM_DECL,
+			  get_identifier ("this"), self_type);
+  DECL_ARG_TYPE (self) = self_type;
+  DECL_ARTIFICIAL (self) = 1;
+  DECL_CHAIN (self) = args->parms;
+  args->parms = self;
+
+  tree tail = args->types;
+  if (tail == NULL_TREE && !args->no_named_args_stdarg_p)
+    tail = void_list_node;
+  args->types = tree_cons (NULL_TREE, self_type, tail);
+
+  tree asm_name = DECL_ASSEMBLER_NAME (method);
+  if (asm_name == NULL_TREE)
+    {
+      error_at (id->id_loc, "AvriC method has no assembler name");
+      return false;
+    }
+  id->u.id.id = asm_name;
+  return true;
+}
+
 /* Parse a declaration or function definition (C90 6.5, 6.7.1, C99
    6.7, 6.9.1, C11 6.7, 6.9.1).  If FNDEF_OK is true, a function definition
    is accepted; otherwise (old-style parameter declarations) only other
@@ -2475,6 +2563,8 @@ c_parser_declaration_or_fndef (c_parser *parser, bool fndef_ok,
   bool diagnosed_no_specs = false;
   location_t here = c_parser_peek_token (parser)->location;
   tree result = NULL_TREE;
+  tree avric_method = NULL_TREE;
+  location_t avric_method_loc = UNKNOWN_LOCATION;
 
   add_debug_begin_stmt (c_parser_peek_token (parser)->location);
 
@@ -2799,6 +2889,46 @@ c_parser_declaration_or_fndef (c_parser *parser, bool fndef_ok,
     warning_at (here, OPT_Wattributes,
 		"%<assume%> attribute not followed by %<;%>");
 
+  /* AvriC out-of-line method definition:
+       return-type Struct::method (parameters) { ... }
+     Resolve the structure and method now; the identifier parsed below is
+     rewritten to the method's assembler name.  */
+  if (flag_avric
+      && c_parser_next_token_is (parser, CPP_NAME)
+      && c_parser_peek_2nd_token (parser)->type == CPP_SCOPE)
+    {
+      c_token *type_tok = c_parser_peek_token (parser);
+      tree type_id = type_tok->value;
+      location_t type_loc = type_tok->location;
+      tree type = c_avric_lookup_type (type_id);
+
+      c_parser_consume_token (parser);
+      c_parser_consume_token (parser);
+
+      if (type == NULL_TREE)
+	{
+	  error_at (type_loc, "%qE does not name a struct or union", type_id);
+	  return result;
+	}
+
+      if (c_parser_next_token_is_not (parser, CPP_NAME))
+	{
+	  c_parser_error (parser, "expected method name");
+	  return result;
+	}
+
+      c_token *method_tok = c_parser_peek_token (parser);
+      avric_method_loc = method_tok->location;
+      avric_method = lookup_method (type, method_tok->value);
+      if (avric_method == NULL_TREE)
+	{
+	  error_at (method_tok->location,
+		    "%qT has no method named %qE", type,
+		    method_tok->value);
+	  return result;
+	}
+    }
+
   auto_vec<c_token> omp_declare_simd_attr_clauses;
   c_parser_handle_directive_omp_attributes (specs->attrs,
 					    omp_declare_simd_clauses,
@@ -2873,6 +3003,22 @@ c_parser_declaration_or_fndef (c_parser *parser, bool fndef_ok,
 	  while (d->kind != cdk_id)
 	    d = d->declarator;
 	  underspec_name = d->u.id.id;
+	}
+      if (avric_method)
+	{
+	  if (c_parser_next_token_is_not (parser, CPP_OPEN_BRACE))
+	    {
+	      error_at (avric_method_loc,
+			"AvriC method declaration must have a body");
+	      c_parser_skip_to_end_of_block_or_statement (parser);
+	      return result;
+	    }
+	  if (!c_parser_avric_prepare_method_definition (declarator,
+							 avric_method))
+	    {
+	      c_parser_skip_to_end_of_block_or_statement (parser);
+	      return result;
+	    }
 	}
       if (c_parser_next_token_is (parser, CPP_EQ)
 	  || c_parser_next_token_is (parser, CPP_COMMA)
@@ -3271,6 +3417,14 @@ c_parser_declaration_or_fndef (c_parser *parser, bool fndef_ok,
 	  if (nested)
 	    c_pop_function_context ();
 	  break;
+	}
+
+      if (avric_method)
+	{
+	  if (!comptypes (TREE_TYPE (current_function_decl),
+			  TREE_TYPE (avric_method)))
+	    error_at (avric_method_loc,
+		      "AvriC method definition does not match its declaration");
 	}
 
       if (DECL_DECLARED_INLINE_P (current_function_decl))
@@ -13977,6 +14131,7 @@ c_parser_postfix_expression_after_primary (c_parser *parser,
   vec<tree, va_gc> *exprlist;
   vec<tree, va_gc> *origtypes = NULL;
   vec<location_t> arg_loc = vNULL;
+  tree avric_method_receiver = NULL_TREE;
   location_t start;
   location_t finish;
 
@@ -14058,6 +14213,19 @@ c_parser_postfix_expression_after_primary (c_parser *parser,
 					     &arg_loc, &literal_zero_mask);
 	    parens.skip_until_found_close (parser);
 	  }
+	  /* The receiver of an AvriC method call is passed as a hidden
+	     first argument.  It was stashed by the member-reference case
+	     when the method name was resolved.  */
+	  if (avric_method_receiver != NULL_TREE)
+	    {
+	      if (exprlist == NULL)
+		exprlist = make_tree_vector ();
+	      vec_safe_insert (exprlist, 0, avric_method_receiver);
+	      if (origtypes != NULL)
+		vec_safe_insert (origtypes, 0, NULL_TREE);
+	      arg_loc.safe_insert (0, expr.get_location ());
+	      avric_method_receiver = NULL_TREE;
+	    }
 	  orig_expr = expr;
 	  mark_exp_read (expr.value);
 	  if (warn_sizeof_pointer_memaccess)
@@ -14137,6 +14305,46 @@ c_parser_postfix_expression_after_primary (c_parser *parser,
 	  start = expr.get_start ();
 	  finish = c_parser_peek_token (parser)->get_finish ();
 	  c_parser_consume_token (parser);
+	  if (flag_avric
+	      && RECORD_OR_UNION_TYPE_P (TREE_TYPE (expr.value)))
+	    {
+	      tree method = lookup_field (TREE_TYPE (expr.value), ident)
+			    ? NULL_TREE
+			    : lookup_method (TREE_TYPE (expr.value), ident);
+	      if (method != NULL_TREE)
+		{
+		  if (c_parser_next_token_is_not (parser, CPP_OPEN_PAREN))
+		    {
+		      error_at (comp_loc, "AvriC method %qE must be called",
+				ident);
+		      expr.set_error ();
+		      expr.original_code = ERROR_MARK;
+		      expr.original_type = NULL;
+		      expr.m_decimal = 0;
+		      return expr;
+		    }
+		  if (!lvalue_p (expr.value))
+		    {
+		      error_at (op_loc,
+				"cannot call AvriC method %qE on a non-lvalue",
+				ident);
+		      expr.set_error ();
+		      expr.original_code = ERROR_MARK;
+		      expr.original_type = NULL;
+		      expr.m_decimal = 0;
+		      return expr;
+		    }
+		  mark_exp_read (expr.value);
+		  avric_method_receiver
+		    = build_fold_addr_expr_loc (op_loc, expr.value);
+		  expr.value = method;
+		  set_c_expr_source_range (&expr, start, finish);
+		  expr.original_code = ERROR_MARK;
+		  expr.original_type = NULL;
+		  expr.m_decimal = 0;
+		  break;
+		}
+	    }
 	  expr.value = build_component_ref (op_loc, expr.value, ident,
 					    comp_loc, UNKNOWN_LOCATION);
 	  set_c_expr_source_range (&expr, start, finish);
@@ -14175,12 +14383,41 @@ c_parser_postfix_expression_after_primary (c_parser *parser,
 	  start = expr.get_start ();
 	  finish = c_parser_peek_token (parser)->get_finish ();
 	  c_parser_consume_token (parser);
-	  expr.value = build_component_ref (op_loc,
-					    build_indirect_ref (op_loc,
-								expr.value,
-								RO_ARROW),
-					    ident, comp_loc,
-					    expr.get_location ());
+	  {
+	    tree avric_pointer = expr.value;
+	    tree avric_object = build_indirect_ref (op_loc, avric_pointer,
+						    RO_ARROW);
+	    if (flag_avric
+		&& RECORD_OR_UNION_TYPE_P (TREE_TYPE (avric_object)))
+	      {
+		tree method = lookup_field (TREE_TYPE (avric_object), ident)
+			      ? NULL_TREE
+			      : lookup_method (TREE_TYPE (avric_object), ident);
+		if (method != NULL_TREE)
+		  {
+		    if (c_parser_next_token_is_not (parser, CPP_OPEN_PAREN))
+		      {
+			error_at (comp_loc,
+				  "AvriC method %qE must be called", ident);
+			expr.set_error ();
+			expr.original_code = ERROR_MARK;
+			expr.original_type = NULL;
+			expr.m_decimal = 0;
+			return expr;
+		      }
+		    mark_exp_read (avric_pointer);
+		    avric_method_receiver = avric_pointer;
+		    expr.value = method;
+		    set_c_expr_source_range (&expr, start, finish);
+		    expr.original_code = ERROR_MARK;
+		    expr.original_type = NULL;
+		    expr.m_decimal = 0;
+		    break;
+		  }
+	      }
+	    expr.value = build_component_ref (op_loc, avric_object, ident,
+					      comp_loc, expr.get_location ());
+	  }
 	  set_c_expr_source_range (&expr, start, finish);
 	  expr.original_code = ERROR_MARK;
 	  if (TREE_CODE (expr.value) != COMPONENT_REF)

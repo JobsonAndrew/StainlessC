@@ -41,6 +41,8 @@
 DEF_BUILTIN (NOP,  -1, void_ftype_void, nothing, NULL, NULL_TREE)
 DEF_BUILTIN (SEI,   0, void_ftype_void, enable_interrupt, NULL, NULL_TREE)
 DEF_BUILTIN (CLI,   0, void_ftype_void, disable_interrupt, NULL, NULL_TREE)
+DEF_BUILTIN (IRQ_SAVE,    0, uintQI_ftype_void, nothing, NULL, NULL_TREE)
+DEF_BUILTIN (IRQ_RESTORE, 1, void_ftype_uintQI, nothing, NULL, NULL_TREE)
 DEF_BUILTIN (WDR,   0, void_ftype_void, wdr, NULL, NULL_TREE)
 DEF_BUILTIN (SLEEP, 0, void_ftype_void, sleep, NULL, NULL_TREE)
 

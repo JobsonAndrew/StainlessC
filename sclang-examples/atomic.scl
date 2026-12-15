@@ -1,0 +1,26 @@
+/* SClang atomic operators example for ATmega328PB.  */
+
+#include <avr/io.h>
+#include <stdint.h>
+
+volatile uint32_t ticks;
+volatile uint8_t source;
+volatile uint8_t level;
+
+int main (void)
+{
+  DDRE = 0x0F;
+  ticks := 0;
+  source = 1;
+
+  for (;;)
+    {
+      ticks @+= 1;
+      uint8_t v = @source;
+      level @= source;
+
+      @critical {
+	PORTE = (uint8_t) (v ^ level);
+      }
+    }
+}

@@ -1,0 +1,10 @@
+struct B
+{
+  unsigned x : 3;
+} b;
+
+void f (void)
+{
+  b.x := 1;
+  b.x @+= 1;
+}

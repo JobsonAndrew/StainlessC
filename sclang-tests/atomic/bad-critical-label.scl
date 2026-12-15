@@ -1,0 +1,14 @@
+volatile unsigned char shared;
+
+void critical_label (unsigned char v)
+{
+  if (v)
+    goto inside;
+
+  @critical {
+  inside:
+    shared = 1;
+  }
+
+  shared = 2;
+}

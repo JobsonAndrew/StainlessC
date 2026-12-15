@@ -1,0 +1,8 @@
+#include <stdint.h>
+
+volatile uint64_t w64;
+
+void store_wide (void)
+{
+  w64 := 0;
+}

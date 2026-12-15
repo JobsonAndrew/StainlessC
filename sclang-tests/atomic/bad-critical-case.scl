@@ -1,0 +1,15 @@
+volatile unsigned char shared;
+
+void critical_case (unsigned char v)
+{
+  switch (v)
+    {
+    case 1:
+      @critical {
+      case 2:
+	shared = 1;
+	break;
+      }
+      break;
+    }
+}

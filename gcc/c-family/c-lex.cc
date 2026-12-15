@@ -696,6 +696,10 @@ c_lex_with_flags (tree *value, location_t *loc, unsigned char *cpp_flags,
 	  break;
 	}
 
+      /* SClang uses '@' for its atomic operators.  */
+      if (flag_sclang)
+	break;
+
       /* FALLTHROUGH */
     case CPP_HASH:
     case CPP_PASTE:

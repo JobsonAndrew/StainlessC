@@ -255,6 +255,11 @@ struct GTY(()) c_parser {
      appear.  */
   BOOL_BITFIELD omp_attrs_forbidden_p : 1;
 
+  /* Nonzero while parsing the body of an SClang @critical statement.
+     Labels are not allowed there, so that goto cannot enter a protected
+     region and bypass the interrupt-state save.  */
+  unsigned int sclang_critical_depth;
+
   /* Location of the last consumed token.  */
   location_t last_token_location;
 
@@ -7788,6 +7793,51 @@ get_before_labels ()
   return tsi_stmt (tsi);
 }
 
+/* Return true if the current NAME token is followed by SClang's
+   ':=' token rather than a label.  */
+
+static bool
+c_parser_sclang_name_colon_eq_p (c_parser *parser)
+{
+  c_token *colon, *eq;
+
+  if (!flag_sclang)
+    return false;
+
+  colon = c_parser_peek_2nd_token (parser);
+  if (colon->type != CPP_COLON)
+    return false;
+
+  eq = c_parser_peek_nth_token (parser, 3);
+  return eq->type == CPP_EQ && !(eq->flags & PREV_WHITE);
+}
+
+/* Diagnose a label inside an SClang @critical statement.  Such labels
+   would allow entering the protected region with goto, bypassing the
+   interrupt-state save.  */
+
+static void
+c_parser_check_sclang_critical_label (c_parser *parser)
+{
+  if (parser->sclang_critical_depth == 0)
+    return;
+
+  if (c_parser_next_token_is (parser, CPP_NAME)
+      && c_parser_peek_2nd_token (parser)->type == CPP_COLON)
+    {
+      error_at (c_parser_peek_token (parser)->location,
+		"label is not allowed inside %<@critical%>");
+      return;
+    }
+
+  if ((c_parser_next_token_is_keyword (parser, RID_CASE)
+       || c_parser_next_token_is_keyword (parser, RID_DEFAULT))
+      && c_switch_stack != NULL
+      && !c_sclang_switch_case_allowed_p (parser->sclang_critical_depth))
+    error_at (c_parser_peek_token (parser)->location,
+	      "switch label would jump into %<@critical%>");
+}
+
 /* Parse a compound statement except for the opening brace.  This is
    used for parsing both compound statements and statement expressions
    (which follow different paths to handling the opening).  */
@@ -7959,6 +8009,7 @@ c_parser_compound_statement_nostart (c_parser *parser)
       if (c_parser_next_token_is_keyword (parser, RID_CASE)
 	  || c_parser_next_token_is_keyword (parser, RID_DEFAULT)
 	  || (c_parser_next_token_is (parser, CPP_NAME)
+	      && !c_parser_sclang_name_colon_eq_p (parser)
 	      && c_parser_peek_2nd_token (parser)->type == CPP_COLON))
 	{
 	  if (c_parser_next_token_is_keyword (parser, RID_CASE))
@@ -7970,6 +8021,7 @@ c_parser_compound_statement_nostart (c_parser *parser)
 	  mark_valid_location_for_stdc_pragma (false);
 	  if (in_omp_loop_block)
 	    check_omp_intervening_code (parser);
+	  c_parser_check_sclang_critical_label (parser);
 	  c_parser_label (parser, std_attrs);
 	}
       else if (c_parser_next_tokens_start_declaration (parser)
@@ -8171,8 +8223,10 @@ c_parser_all_labels (c_parser *parser)
   while (c_parser_next_token_is_keyword (parser, RID_CASE)
 	 || c_parser_next_token_is_keyword (parser, RID_DEFAULT)
 	 || (c_parser_next_token_is (parser, CPP_NAME)
+	     && !c_parser_sclang_name_colon_eq_p (parser)
 	     && c_parser_peek_2nd_token (parser)->type == CPP_COLON))
     {
+      c_parser_check_sclang_critical_label (parser);
       c_parser_label (parser, std_attrs);
       std_attrs = NULL;
       if ((have_std_attrs = c_parser_nth_token_starts_std_attributes (parser,
@@ -8690,6 +8744,28 @@ c_parser_statement_after_labels (c_parser *parser, bool *if_p,
 	  goto expr_stmt;
 	}
       break;
+    case CPP_ATSIGN:
+      if (flag_sclang
+	  && c_parser_peek_2nd_token (parser)->type == CPP_NAME
+	  && strcmp (IDENTIFIER_POINTER
+		       (c_parser_peek_2nd_token (parser)->value),
+		     "critical") == 0
+	  && c_parser_peek_nth_token (parser, 3)->type == CPP_OPEN_BRACE)
+	{
+	  /* SClang critical section statement: @critical { ... }.  */
+	  c_parser_consume_token (parser);
+	  c_parser_consume_token (parser);
+	  parser->sclang_critical_depth++;
+	  tree body = c_parser_compound_statement (parser);
+	  parser->sclang_critical_depth--;
+	  stmt = c_build_sclang_critical (loc, body);
+	  if (stmt != error_mark_node)
+	    add_stmt (stmt);
+	  else
+	    stmt = c_finish_expr_stmt (loc, error_mark_node);
+	  break;
+	}
+      goto expr_stmt;
     case CPP_SEMICOLON:
       c_parser_consume_token (parser);
       break;
@@ -9107,7 +9183,7 @@ c_parser_switch_statement (c_parser *parser, bool *if_p, tree before_labels)
     }
   tree stmt
     = c_start_switch (switch_loc, switch_cond_loc, expr, explicit_cast_p,
-		      switch_name);
+		      switch_name, parser->sclang_critical_depth);
   save_in_statement = in_statement;
   in_statement |= IN_SWITCH_STMT;
   if (switch_name)
@@ -10163,65 +10239,158 @@ c_parser_string_literal (c_parser *parser, bool translate, bool wide_ok)
    diagnose the invalid lvalue rather than producing a syntax
    error.  */
 
+static bool
+c_parser_token_is_assignment_operator (const c_token *token)
+{
+  switch (token->type)
+    {
+    case CPP_EQ:
+    case CPP_MULT_EQ:
+    case CPP_DIV_EQ:
+    case CPP_MOD_EQ:
+    case CPP_PLUS_EQ:
+    case CPP_MINUS_EQ:
+    case CPP_LSHIFT_EQ:
+    case CPP_RSHIFT_EQ:
+    case CPP_AND_EQ:
+    case CPP_XOR_EQ:
+    case CPP_OR_EQ:
+      return true;
+    default:
+      return false;
+    }
+}
+
+static const char *
+c_parser_sclang_rmw_name (enum tree_code code)
+{
+  switch (code)
+    {
+    case MULT_EXPR: return "@*=";
+    case TRUNC_DIV_EXPR: return "@/=";
+    case TRUNC_MOD_EXPR: return "@%=";
+    case PLUS_EXPR: return "@+=";
+    case MINUS_EXPR: return "@-=";
+    case LSHIFT_EXPR: return "@<<=";
+    case RSHIFT_EXPR: return "@>>=";
+    case BIT_AND_EXPR: return "@&=";
+    case BIT_XOR_EXPR: return "@^=";
+    case BIT_IOR_EXPR: return "@|=";
+    default: return "atomic read-modify-write";
+    }
+}
+
 static struct c_expr
 c_parser_expr_no_commas (c_parser *parser, struct c_expr *after,
 			 tree omp_atomic_lhs)
 {
   struct c_expr lhs, rhs, ret;
-  enum tree_code code;
+  enum tree_code code = ERROR_MARK;
   location_t op_location, exp_location;
   bool save_in_omp_for = c_in_omp_for;
+  bool atomic_store = false;
+  bool atomic_at = false;
   c_in_omp_for = false;
   gcc_assert (!after || c_dialect_objc ());
   lhs = c_parser_conditional_expression (parser, after, omp_atomic_lhs);
   op_location = c_parser_peek_token (parser)->location;
-  switch (c_parser_peek_token (parser)->type)
+
+  if (flag_sclang
+      && c_parser_next_token_is (parser, CPP_COLON)
+      && c_parser_peek_2nd_token (parser)->type == CPP_EQ
+      && !(c_parser_peek_2nd_token (parser)->flags & PREV_WHITE))
     {
-    case CPP_EQ:
+      /* SClang atomic store: LHS := RHS.  */
+      atomic_store = true;
       code = NOP_EXPR;
-      break;
-    case CPP_MULT_EQ:
-      code = MULT_EXPR;
-      break;
-    case CPP_DIV_EQ:
-      code = TRUNC_DIV_EXPR;
-      break;
-    case CPP_MOD_EQ:
-      code = TRUNC_MOD_EXPR;
-      break;
-    case CPP_PLUS_EQ:
-      code = PLUS_EXPR;
-      break;
-    case CPP_MINUS_EQ:
-      code = MINUS_EXPR;
-      break;
-    case CPP_LSHIFT_EQ:
-      code = LSHIFT_EXPR;
-      break;
-    case CPP_RSHIFT_EQ:
-      code = RSHIFT_EXPR;
-      break;
-    case CPP_AND_EQ:
-      code = BIT_AND_EXPR;
-      break;
-    case CPP_XOR_EQ:
-      code = BIT_XOR_EXPR;
-      break;
-    case CPP_OR_EQ:
-      code = BIT_IOR_EXPR;
-      break;
-    default:
-      c_in_omp_for = save_in_omp_for;
-      return lhs;
+      c_parser_consume_token (parser);
+      c_parser_consume_token (parser);
     }
-  c_parser_consume_token (parser);
+  else
+    {
+      if (flag_sclang
+	  && c_parser_next_token_is (parser, CPP_ATSIGN)
+	  && c_parser_token_is_assignment_operator
+	       (c_parser_peek_2nd_token (parser)))
+	{
+	  /* SClang atomic load-assign or read-modify-write: LHS @= RHS
+	     or LHS @op= RHS.  Consume the '@' and let the normal switch
+	     below map the assignment operator.  */
+	  atomic_at = true;
+	  c_parser_consume_token (parser);
+	}
+
+      switch (c_parser_peek_token (parser)->type)
+	{
+	case CPP_EQ:
+	  code = NOP_EXPR;
+	  break;
+	case CPP_MULT_EQ:
+	  code = MULT_EXPR;
+	  break;
+	case CPP_DIV_EQ:
+	  code = TRUNC_DIV_EXPR;
+	  break;
+	case CPP_MOD_EQ:
+	  code = TRUNC_MOD_EXPR;
+	  break;
+	case CPP_PLUS_EQ:
+	  code = PLUS_EXPR;
+	  break;
+	case CPP_MINUS_EQ:
+	  code = MINUS_EXPR;
+	  break;
+	case CPP_LSHIFT_EQ:
+	  code = LSHIFT_EXPR;
+	  break;
+	case CPP_RSHIFT_EQ:
+	  code = RSHIFT_EXPR;
+	  break;
+	case CPP_AND_EQ:
+	  code = BIT_AND_EXPR;
+	  break;
+	case CPP_XOR_EQ:
+	  code = BIT_XOR_EXPR;
+	  break;
+	case CPP_OR_EQ:
+	  code = BIT_IOR_EXPR;
+	  break;
+	default:
+	  c_in_omp_for = save_in_omp_for;
+	  return lhs;
+	}
+      c_parser_consume_token (parser);
+    }
+
   exp_location = c_parser_peek_token (parser)->location;
   rhs = c_parser_expr_no_commas (parser, NULL);
-  rhs = convert_lvalue_to_rvalue (exp_location, rhs, true, true);
 
-  ret.value = build_modify_expr (op_location, lhs.value, lhs.original_type,
-				 code, exp_location, rhs.value,
-				 rhs.original_type);
+  /* LHS @= RHS consumes RHS as an lvalue; all other forms evaluate
+     their right-hand side as usual.  */
+  if (!(atomic_at && code == NOP_EXPR))
+    rhs = convert_lvalue_to_rvalue (exp_location, rhs, true, true);
+
+  if (atomic_store)
+    ret.value = c_build_sclang_atomic_store (op_location, lhs.value,
+					     lhs.original_type, exp_location,
+					     rhs.value, rhs.original_type);
+  else if (atomic_at && code == NOP_EXPR)
+    ret.value = c_build_sclang_atomic_load_assign (op_location, lhs.value,
+						   lhs.original_type,
+						   exp_location,
+						   rhs.value,
+						   rhs.original_type);
+  else if (atomic_at)
+    ret.value = c_build_sclang_atomic_rmw (op_location, lhs.value,
+					   lhs.original_type, code,
+					   exp_location, rhs.value,
+					   rhs.original_type,
+					   c_parser_sclang_rmw_name (code));
+  else
+    ret.value = build_modify_expr (op_location, lhs.value, lhs.original_type,
+				   code, exp_location, rhs.value,
+				   rhs.original_type);
+
   ret.m_decimal = 0;
   set_c_expr_source_range (&ret, lhs.get_start (), rhs.get_finish ());
   if (code == NOP_EXPR)
@@ -10934,6 +11103,20 @@ c_parser_unary_expression (c_parser *parser)
       op = c_parser_cast_expression (parser, NULL);
       op = convert_lvalue_to_rvalue (exp_loc, op, true, true);
       return parser_build_unary_op (op_loc, TRUTH_NOT_EXPR, op);
+    case CPP_ATSIGN:
+      if (!flag_sclang)
+	return c_parser_postfix_expression (parser);
+      /* SClang atomic load: @EXPR.  */
+      c_parser_consume_token (parser);
+      exp_loc = c_parser_peek_token (parser)->location;
+      op = c_parser_cast_expression (parser, NULL);
+      finish = op.get_finish ();
+      ret.value = c_build_sclang_atomic_load (op_loc, op.value, "@");
+      ret.original_code = ERROR_MARK;
+      ret.original_type = NULL;
+      ret.m_decimal = 0;
+      set_c_expr_source_range (&ret, op_loc, finish);
+      return ret;
     case CPP_AND_AND:
       /* Refer to the address of a label as a pointer.  */
       c_parser_consume_token (parser);

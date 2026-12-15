@@ -1,0 +1,6 @@
+volatile float f;
+
+void g (void)
+{
+  f @+= 1.0f;
+}

@@ -8000,6 +8000,369 @@ return_result:
     result = build2 (COMPOUND_EXPR, TREE_TYPE (result), rhseval, result);
   return result;
 }
+
+/* SClang (StainlessClang) atomic operators.  */
+
+/* Return the AVR target builtin NAME, or error_mark_node if it is not
+   available.  */
+
+static tree
+c_sclang_avr_builtin (location_t loc, const char *name)
+{
+  tree decl = lookup_name (get_identifier (name));
+
+  if (decl == NULL_TREE
+      || TREE_CODE (decl) != FUNCTION_DECL
+      || DECL_BUILT_IN_CLASS (decl) != BUILT_IN_MD)
+    {
+      error_at (loc, "atomic operators require AVR interrupt support "
+		     "(missing built-in %qs)", name);
+      return error_mark_node;
+    }
+
+  return decl;
+}
+
+/* Return whether TYPE may be accessed atomically by an SClang atomic
+   operator.  IS_RMW is true for read-modify-write operators.  OPNAME is
+   used in diagnostics.  */
+
+static bool
+c_sclang_atomic_type_p (location_t loc, tree type, bool is_rmw,
+			const char *opname)
+{
+  bool scalar_p;
+  HOST_WIDE_INT size;
+
+  if (type == error_mark_node)
+    return false;
+
+  if (!COMPLETE_TYPE_P (type))
+    {
+      error_at (loc, "%qs requires a complete type", opname);
+      return false;
+    }
+
+  if (TYPE_ATOMIC (type))
+    {
+      error_at (loc, "%qs cannot be applied to C11 %<_Atomic%> type %qT",
+		opname, type);
+      return false;
+    }
+
+  scalar_p = INTEGRAL_TYPE_P (type)
+    || TREE_CODE (type) == REAL_TYPE
+    || POINTER_TYPE_P (type);
+
+  if (!scalar_p)
+    {
+      error_at (loc, "%qs requires a scalar or pointer type, not %qT",
+		opname, type);
+      return false;
+    }
+
+  if (is_rmw
+      && !(INTEGRAL_TYPE_P (type) || POINTER_TYPE_P (type)))
+    {
+      error_at (loc, "%qs on %qT is not supported; atomic "
+		"read-modify-write requires an integer or pointer",
+		opname, type);
+      return false;
+    }
+
+  size = int_size_in_bytes (type);
+  if (size > 8)
+    {
+      error_at (loc, "%qs requires a type of at most 8 bytes, not %qT "
+		"(%wu bytes)", opname, type, (unsigned HOST_WIDE_INT) size);
+      return false;
+    }
+
+  if (size > 4)
+    warning_at (loc, OPT_Wsclang_atomic_size, "%qs on %qT (%wu bytes) "
+		"disables interrupts for a multi-byte copy", opname, type,
+		(unsigned HOST_WIDE_INT) size);
+
+  return true;
+}
+
+/* Check that EXPR is an appropriate atomic lvalue and return whether its
+   type is supported.  WRITABLE is true for atomic stores and RMW.  */
+
+static bool
+c_sclang_atomic_lvalue_type_p (location_t loc, tree expr, bool is_rmw,
+			       bool writable, const char *opname)
+{
+  if (TREE_CODE (expr) == ERROR_MARK)
+    return false;
+
+  if (writable)
+    {
+      if (!lvalue_or_else (loc, expr, lv_assign))
+	return false;
+    }
+  else
+    {
+      if (!lvalue_p (expr))
+	{
+	  error_at (loc, "operand of %qs must be an lvalue", opname);
+	  return false;
+	}
+    }
+
+  if (TREE_CODE (expr) == COMPONENT_REF
+      && DECL_BIT_FIELD (TREE_OPERAND (expr, 1)))
+    {
+      error_at (loc, "%qs cannot be applied to a bit-field", opname);
+      return false;
+    }
+
+  return c_sclang_atomic_type_p (loc, TREE_TYPE (expr), is_rmw, opname);
+}
+
+/* Create a temporary initialized by INIT and return its TARGET_EXPR.
+   Store the temporary in *VAR.  */
+
+static tree
+c_sclang_target_init (location_t loc, tree type, tree init, tree *var)
+{
+  tree texpr;
+
+  *var = create_tmp_var_raw (type, "sclang_atomic");
+  suppress_warning (*var);
+  texpr = build4 (TARGET_EXPR, type, *var, init, NULL_TREE, NULL_TREE);
+  TREE_SIDE_EFFECTS (texpr) = 1;
+  SET_EXPR_LOCATION (texpr, loc);
+  return texpr;
+}
+
+/* Create a TARGET_EXPR statement that saves the current interrupt state
+   and disables interrupts.  Return the TARGET_EXPR and store the variable
+   holding the saved state in *STATE.  */
+
+static tree
+c_sclang_irq_save (location_t loc, tree save_decl, tree *state)
+{
+  tree state_type = TREE_TYPE (TREE_TYPE (save_decl));
+  tree save_call = build_call_expr_loc (loc, save_decl, 0);
+  tree init;
+
+  *state = create_tmp_var_raw (state_type, "sclang_irq");
+  suppress_warning (*state);
+  init = build4 (TARGET_EXPR, state_type, *state, save_call,
+		 NULL_TREE, NULL_TREE);
+  TREE_SIDE_EFFECTS (init) = 1;
+  SET_EXPR_LOCATION (init, loc);
+  return init;
+}
+
+/* Return a call restoring the interrupt state STATE.  */
+
+static tree
+c_sclang_irq_restore (location_t loc, tree restore_decl, tree state)
+{
+  return build_call_expr_loc (loc, restore_decl, 1, state);
+}
+
+/* Build an SClang atomic store LHS := RHS.  */
+
+tree
+c_build_sclang_atomic_store (location_t loc, tree lhs, tree lhs_origtype,
+			     location_t rhs_loc, tree rhs,
+			     tree /* rhs_origtype */)
+{
+  tree rhs_init, rhs_temp, assign, save_decl, restore_decl;
+  tree state, state_init, result_init, result_temp, restore_call;
+  tree block, ret;
+
+  if (lhs == error_mark_node || rhs == error_mark_node)
+    return error_mark_node;
+
+  lhs = require_complete_type (loc, lhs);
+  rhs = require_complete_type (rhs_loc, rhs);
+  if (lhs == error_mark_node || rhs == error_mark_node)
+    return error_mark_node;
+
+  if (!c_sclang_atomic_lvalue_type_p (loc, lhs, false, true, ":="))
+    return error_mark_node;
+
+  save_decl = c_sclang_avr_builtin (loc, "__builtin_avr_irq_save");
+  restore_decl = c_sclang_avr_builtin (loc, "__builtin_avr_irq_restore");
+  if (save_decl == error_mark_node || restore_decl == error_mark_node)
+    return error_mark_node;
+
+  rhs_init = c_sclang_target_init (rhs_loc, TREE_TYPE (rhs), rhs,
+				   &rhs_temp);
+  assign = build_modify_expr (loc, lhs, lhs_origtype, NOP_EXPR, rhs_loc,
+			      rhs_temp, TREE_TYPE (rhs_temp));
+  if (assign == error_mark_node)
+    return error_mark_node;
+
+  state_init = c_sclang_irq_save (loc, save_decl, &state);
+  result_init = c_sclang_target_init (loc, TREE_TYPE (assign), assign,
+				      &result_temp);
+  restore_call = c_sclang_irq_restore (loc, restore_decl, state);
+
+  block = c_begin_compound_stmt (false);
+  add_stmt (rhs_init);
+  add_stmt (state_init);
+  add_stmt (result_init);
+  add_stmt (restore_call);
+  block = c_end_compound_stmt (loc, block, false);
+
+  ret = build2 (COMPOUND_EXPR, TREE_TYPE (result_temp), block, result_temp);
+  SET_EXPR_LOCATION (ret, loc);
+  return ret;
+}
+
+/* Build an SClang atomic read-modify-write LHS @op= RHS.  */
+
+tree
+c_build_sclang_atomic_rmw (location_t loc, tree lhs, tree lhs_origtype,
+			   enum tree_code modifycode, location_t rhs_loc,
+			   tree rhs, tree /* rhs_origtype */,
+			   const char *opname)
+{
+  tree rhs_init, rhs_temp, assign, save_decl, restore_decl;
+  tree state, state_init, result_init, result_temp, restore_call;
+  tree block, ret;
+
+  if (lhs == error_mark_node || rhs == error_mark_node)
+    return error_mark_node;
+
+  lhs = require_complete_type (loc, lhs);
+  rhs = require_complete_type (rhs_loc, rhs);
+  if (lhs == error_mark_node || rhs == error_mark_node)
+    return error_mark_node;
+
+  if (!c_sclang_atomic_lvalue_type_p (loc, lhs, true, true, opname))
+    return error_mark_node;
+
+  save_decl = c_sclang_avr_builtin (loc, "__builtin_avr_irq_save");
+  restore_decl = c_sclang_avr_builtin (loc, "__builtin_avr_irq_restore");
+  if (save_decl == error_mark_node || restore_decl == error_mark_node)
+    return error_mark_node;
+
+  rhs_init = c_sclang_target_init (rhs_loc, TREE_TYPE (rhs), rhs,
+				   &rhs_temp);
+  assign = build_modify_expr (loc, lhs, lhs_origtype, modifycode, rhs_loc,
+			      rhs_temp, TREE_TYPE (rhs_temp));
+  if (assign == error_mark_node)
+    return error_mark_node;
+
+  state_init = c_sclang_irq_save (loc, save_decl, &state);
+  result_init = c_sclang_target_init (loc, TREE_TYPE (assign), assign,
+				      &result_temp);
+  restore_call = c_sclang_irq_restore (loc, restore_decl, state);
+
+  block = c_begin_compound_stmt (false);
+  add_stmt (rhs_init);
+  add_stmt (state_init);
+  add_stmt (result_init);
+  add_stmt (restore_call);
+  block = c_end_compound_stmt (loc, block, false);
+
+  ret = build2 (COMPOUND_EXPR, TREE_TYPE (result_temp), block, result_temp);
+  SET_EXPR_LOCATION (ret, loc);
+  return ret;
+}
+
+/* Build an SClang atomic load @EXPR or the source part of LHS @= RHS.  */
+
+tree
+c_build_sclang_atomic_load (location_t loc, tree expr, const char *opname)
+{
+  tree value, value_init, value_temp, save_decl, restore_decl;
+  tree state, state_init, restore_call, block, ret;
+
+  if (expr == error_mark_node)
+    return error_mark_node;
+
+  expr = require_complete_type (loc, expr);
+  if (expr == error_mark_node)
+    return error_mark_node;
+
+  if (!c_sclang_atomic_lvalue_type_p (loc, expr, false, false, opname))
+    return error_mark_node;
+
+  save_decl = c_sclang_avr_builtin (loc, "__builtin_avr_irq_save");
+  restore_decl = c_sclang_avr_builtin (loc, "__builtin_avr_irq_restore");
+  if (save_decl == error_mark_node || restore_decl == error_mark_node)
+    return error_mark_node;
+
+  value = convert_lvalue_to_rvalue (loc, expr, true, true);
+  if (value == error_mark_node)
+    return error_mark_node;
+
+  state_init = c_sclang_irq_save (loc, save_decl, &state);
+  value_init = c_sclang_target_init (loc, TREE_TYPE (value), value,
+				     &value_temp);
+  restore_call = c_sclang_irq_restore (loc, restore_decl, state);
+
+  block = c_begin_compound_stmt (false);
+  add_stmt (state_init);
+  add_stmt (value_init);
+  add_stmt (restore_call);
+  block = c_end_compound_stmt (loc, block, false);
+
+  ret = build2 (COMPOUND_EXPR, TREE_TYPE (value_temp), block, value_temp);
+  SET_EXPR_LOCATION (ret, loc);
+  return ret;
+}
+
+/* Build LHS @= RHS as a normal assignment from an atomic read of RHS.  */
+
+tree
+c_build_sclang_atomic_load_assign (location_t loc, tree lhs,
+				   tree lhs_origtype, location_t rhs_loc,
+				   tree rhs, tree /* rhs_origtype */)
+{
+  tree load;
+
+  if (lhs != error_mark_node && TYPE_ATOMIC (TREE_TYPE (lhs)))
+    {
+      error_at (loc, "%<@=%> cannot be used with a C11 %<_Atomic%> "
+		    "destination");
+      return error_mark_node;
+    }
+
+  load = c_build_sclang_atomic_load (rhs_loc, rhs, "@=");
+  if (load == error_mark_node)
+    return error_mark_node;
+
+  return build_modify_expr (loc, lhs, lhs_origtype, NOP_EXPR, rhs_loc,
+			    load, TREE_TYPE (load));
+}
+
+/* Build an SClang @critical { ... } statement.  The body is protected
+   by a save/restore of the interrupt state.  */
+
+tree
+c_build_sclang_critical (location_t loc, tree body)
+{
+  tree save_decl, restore_decl, state_init, state;
+  tree restore_call, try_finally, block;
+
+  if (body == error_mark_node)
+    return error_mark_node;
+
+  save_decl = c_sclang_avr_builtin (loc, "__builtin_avr_irq_save");
+  restore_decl = c_sclang_avr_builtin (loc, "__builtin_avr_irq_restore");
+  if (save_decl == error_mark_node || restore_decl == error_mark_node)
+    return error_mark_node;
+
+  state_init = c_sclang_irq_save (loc, save_decl, &state);
+  restore_call = c_sclang_irq_restore (loc, restore_decl, state);
+  try_finally = build2 (TRY_FINALLY_EXPR, void_type_node, body,
+			restore_call);
+  SET_EXPR_LOCATION (try_finally, loc);
+
+  block = c_begin_compound_stmt (false);
+  add_stmt (state_init);
+  add_stmt (try_finally);
+  block = c_end_compound_stmt (loc, block, false);
+  return block;
+}
 
 /* Return whether STRUCT_TYPE has an anonymous field with type TYPE.
    This is used to implement -fplan9-extensions.  */
@@ -13597,6 +13960,12 @@ struct c_switch {
   /* The next node on the stack.  */
   struct c_switch *next;
 
+  /* The SClang @critical nesting depth at which this switch was
+     started.  A case label may not be inside a deeper @critical block,
+     because the switch could jump into the protected region without
+     running the interrupt-state save.  */
+  unsigned int sclang_critical_depth;
+
   /* Remember whether the controlling expression had boolean type
      before integer promotions for the sake of -Wswitch-bool.  */
   bool bool_cond_p;
@@ -13618,7 +13987,8 @@ struct c_switch *c_switch_stack;
 tree
 c_start_switch (location_t switch_loc,
 		location_t switch_cond_loc,
-		tree exp, bool explicit_cast_p, tree switch_name)
+		tree exp, bool explicit_cast_p, tree switch_name,
+		unsigned int sclang_critical_depth)
 {
   tree orig_type = error_mark_node;
   bool bool_cond_p = false;
@@ -13676,11 +14046,24 @@ c_start_switch (location_t switch_loc,
   cs->cases = splay_tree_new (case_compare, NULL, NULL);
   cs->bindings = c_get_switch_bindings ();
   cs->break_stmt_seen_p = false;
+  cs->sclang_critical_depth = sclang_critical_depth;
   cs->bool_cond_p = bool_cond_p;
   cs->next = c_switch_stack;
   c_switch_stack = cs;
 
   return add_stmt (cs->switch_stmt);
+}
+
+/* Return true if a case/default label at the current SClang @critical
+   depth belongs to a switch that was started at that same depth.  A
+   label inside a deeper critical region would make the switch jump into
+   that region and bypass its interrupt-state save.  */
+
+bool
+c_sclang_switch_case_allowed_p (unsigned int critical_depth)
+{
+  return c_switch_stack != NULL
+    && c_switch_stack->sclang_critical_depth == critical_depth;
 }
 
 /* Process a case label at location LOC, with attributes ATTRS.  */

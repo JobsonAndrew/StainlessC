@@ -16043,10 +16043,15 @@ avr_init_builtins (void)
 {
   tree void_ftype_void
     = build_function_type_list (void_type_node, NULL_TREE);
+  tree uintQI_ftype_void
+    = build_function_type_list (unsigned_intQI_type_node, NULL_TREE);
   tree uintQI_ftype_uintQI
     = build_function_type_list (unsigned_intQI_type_node,
 				unsigned_intQI_type_node,
 				NULL_TREE);
+  tree void_ftype_uintQI
+    = build_function_type_list (void_type_node,
+				unsigned_intQI_type_node, NULL_TREE);
   tree uintQI_ftype_uintQI_uintQI
     = build_function_type_list (unsigned_intQI_type_node,
 				unsigned_intQI_type_node,
@@ -16314,6 +16319,34 @@ avr_expand_builtin (tree exp, rtx target, rtx /*subtarget*/,
     case AVR_BUILTIN_NOP:
       emit_insn (gen_nopv (GEN_INT (1)));
       return 0;
+
+    case AVR_BUILTIN_IRQ_SAVE:
+      {
+	rtx mem = gen_rtx_MEM (BLKmode, gen_rtx_SCRATCH (Pmode));
+	MEM_VOLATILE_P (mem) = 1;
+
+	if (target == NULL_RTX
+	    || GET_MODE (target) != QImode
+	    || !register_operand (target, QImode))
+	  target = gen_reg_rtx (QImode);
+
+	emit_insn (gen_irq_save_qi (target, mem));
+	return target;
+      }
+
+    case AVR_BUILTIN_IRQ_RESTORE:
+      {
+	rtx mem = gen_rtx_MEM (BLKmode, gen_rtx_SCRATCH (Pmode));
+	MEM_VOLATILE_P (mem) = 1;
+
+	arg0 = CALL_EXPR_ARG (exp, 0);
+	op0 = expand_expr (arg0, NULL_RTX, QImode, EXPAND_NORMAL);
+	if (!register_operand (op0, QImode))
+	  op0 = force_reg (QImode, op0);
+
+	emit_insn (gen_irq_restore_qi (op0, mem));
+	return NULL_RTX;
+      }
 
     case AVR_BUILTIN_DELAY_CYCLES:
       {

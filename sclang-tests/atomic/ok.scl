@@ -1,0 +1,80 @@
+#include <stdint.h>
+
+volatile uint8_t u8;
+volatile uint16_t u16;
+volatile uint32_t u32;
+uint8_t *volatile p8;
+volatile uint8_t source;
+
+uint8_t next8 (void);
+uint16_t next16 (void);
+uint32_t next32 (void);
+
+uint32_t load32 (void)
+{
+  return @u32;
+}
+
+uint8_t load_local (void)
+{
+  volatile uint8_t x = 9;
+  return @x;
+}
+
+void store32 (uint32_t v)
+{
+  u32 := v;
+}
+
+void store_call (void)
+{
+  u8 := next8 ();
+  u16 := next16 ();
+  u32 := next32 ();
+}
+
+void load_assign (void)
+{
+  uint8_t v = 0;
+  v @= source;
+  source = v;
+}
+
+uint32_t load_assign_value (void)
+{
+  uint32_t v = 0;
+  return v @= u32;
+}
+
+uint32_t store_value (void)
+{
+  return u32 := 0x12345678UL;
+}
+
+void rmw_all (void)
+{
+  u8 @*= 3;
+  u8 @/= 3;
+  u8 @%= 3;
+  u8 @+= 3;
+  u8 @-= 3;
+  u8 @<<= 1;
+  u8 @>>= 1;
+  u8 @&= 0x0f;
+  u8 @^= 0x0f;
+  u8 @|= 0x0f;
+  u16 @|= 0x12;
+  u32 @^= 0x12345678UL;
+}
+
+uint8_t rmw_value (void)
+{
+  return u8 @+= 5;
+}
+
+void pointer_ops (void)
+{
+  p8 @+= 1;
+  uint8_t *q = @p8;
+  p8 := q;
+}

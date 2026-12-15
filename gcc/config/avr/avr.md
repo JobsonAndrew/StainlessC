@@ -99,6 +99,8 @@
    UNSPECV_GASISR
    UNSPECV_GOTO_RECEIVER
    UNSPECV_ENABLE_IRQS
+   UNSPECV_IRQ_SAVE
+   UNSPECV_IRQ_RESTORE
    UNSPECV_MEMORY_BARRIER
    UNSPECV_NOP
    UNSPECV_SLEEP
@@ -8327,6 +8329,28 @@
   "@
 	cli
 	sei"
+  [(set_attr "length" "1")])
+
+;; Save the interrupt state to a register and disable interrupts.
+(define_insn "irq_save_qi"
+  [(set (match_operand:QI 0 "register_operand" "=r")
+        (unspec_volatile:QI [(const_int 0)] UNSPECV_IRQ_SAVE))
+   (set (match_operand:BLK 1 "" "")
+        (unspec_volatile:BLK [(match_dup 1)] UNSPECV_MEMORY_BARRIER))
+   (clobber (reg:CC REG_CC))]
+  ""
+  "in %0,__SREG__\n\tcli"
+  [(set_attr "length" "2")])
+
+;; Restore the interrupt state from a register.
+(define_insn "irq_restore_qi"
+  [(unspec_volatile [(match_operand:QI 0 "register_operand" "r")]
+                    UNSPECV_IRQ_RESTORE)
+   (set (match_operand:BLK 1 "" "")
+        (unspec_volatile:BLK [(match_dup 1)] UNSPECV_MEMORY_BARRIER))
+   (clobber (reg:CC REG_CC))]
+  ""
+  "out __SREG__,%0"
   [(set_attr "length" "1")])
 
 ;;  Library prologue saves

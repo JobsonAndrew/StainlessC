@@ -896,6 +896,15 @@ extern struct c_expr parser_build_binary_op (location_t,
 extern tree build_conditional_expr (location_t, tree, bool, tree, tree,
 				    location_t, tree, tree, location_t);
 extern tree build_compound_expr (location_t, tree, tree);
+extern tree c_build_sclang_atomic_store (location_t, tree, tree, location_t,
+					 tree, tree);
+extern tree c_build_sclang_atomic_rmw (location_t, tree, tree,
+				       enum tree_code, location_t, tree, tree,
+				       const char *);
+extern tree c_build_sclang_atomic_load (location_t, tree, const char *);
+extern tree c_build_sclang_atomic_load_assign (location_t, tree, tree,
+					       location_t, tree, tree);
+extern tree c_build_sclang_critical (location_t, tree);
 extern tree c_cast_expr (location_t, struct c_type_name *, tree);
 extern tree build_c_cast (location_t, tree, tree);
 extern void store_init_value (location_t, tree, tree, tree);
@@ -915,7 +924,9 @@ extern void process_init_element (location_t, struct c_expr, bool,
 extern tree build_compound_literal (location_t, tree, tree, bool,
 				    unsigned int, struct c_declspecs *);
 extern void check_compound_literal_type (location_t, struct c_type_name *);
-extern tree c_start_switch (location_t, location_t, tree, bool, tree);
+extern tree c_start_switch (location_t, location_t, tree, bool, tree,
+			    unsigned int);
+extern bool c_sclang_switch_case_allowed_p (unsigned int);
 extern void c_finish_switch (tree, tree);
 extern tree build_asm_expr (location_t, tree, tree, tree, tree, tree, bool,
 			    bool);

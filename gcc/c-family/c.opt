@@ -2375,7 +2375,11 @@ Generate run time type descriptor information.
 
 fsclang
 C Var(flag_sclang) Init(1)
-Enable methods in C structs (SClang language extensions).
+Enable SClang language extensions: methods in structs and atomic operators.
+
+Wsclang-atomic-size
+C Var(warn_sclang_atomic_size) Init(1) Warning
+Warn when an SClang atomic operation uses a type larger than 4 bytes.
 
 fsearch-include-path
 C ObjC C++ ObjC++

@@ -1,0 +1,7 @@
+volatile unsigned char x;
+
+void f (void)
+{
+  unsigned char v = 0;
+  v @= (x + 1);
+}

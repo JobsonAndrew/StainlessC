@@ -1,0 +1,11 @@
+struct S
+{
+  int a;
+};
+
+struct S s, t;
+
+void f (void)
+{
+  s := t;
+}

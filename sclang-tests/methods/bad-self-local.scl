@@ -1,0 +1,10 @@
+struct Box {
+  int x;
+  void f (void);
+};
+
+void Box::f (void)
+{
+  int self = 0;
+  self->x = self;
+}

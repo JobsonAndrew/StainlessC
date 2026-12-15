@@ -8,8 +8,8 @@ struct Counter {
 
 int Counter::add(int delta)
 {
-    this->value += delta;
-    return this->value;
+    self->value += delta;
+    return self->value;
 }
 
 int main(void)

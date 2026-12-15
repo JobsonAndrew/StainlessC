@@ -1,0 +1,23 @@
+struct Box {
+  int self;
+
+  void set (int value);
+  int get (void);
+};
+
+void Box::set (int value)
+{
+  self->self = value;
+}
+
+int Box::get (void)
+{
+  return self->self;
+}
+
+int main (void)
+{
+  struct Box box = { .self = 0 };
+  box.set (7);
+  return box.get ();
+}

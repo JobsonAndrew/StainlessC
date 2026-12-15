@@ -1,0 +1,25 @@
+struct Point {
+  int x;
+  int y;
+
+  int sum (void);
+  void bump (int delta);
+};
+
+int Point::sum (void)
+{
+  return self->x + self->y;
+}
+
+void Point::bump (int delta)
+{
+  self->x += delta;
+  self->y += delta;
+}
+
+int main (void)
+{
+  struct Point p = { .x = 2, .y = 5 };
+  p.bump (3);
+  return p.sum ();
+}

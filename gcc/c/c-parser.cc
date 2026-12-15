@@ -2380,7 +2380,7 @@ c_parser_sclang_method_declarator (struct c_declarator *declarator)
 }
 
 /* Prepare DECLARATOR for the definition of METHOD: rename the parsed
-   identifier to the method's assembler name and add the implicit "this"
+   identifier to the method's assembler name and add the implicit "self"
    parameter.  */
 
 static bool
@@ -2426,8 +2426,19 @@ c_parser_sclang_prepare_method_definition (struct c_declarator *declarator,
     }
 
   tree self_type = TREE_VALUE (TYPE_ARG_TYPES (fn_type));
+  tree self_id = get_identifier ("self");
+  for (tree p = args->parms; p && p != error_mark_node;
+       p = DECL_CHAIN (p))
+    if (TREE_CODE (p) == PARM_DECL && DECL_NAME (p) == self_id)
+      {
+	error_at (DECL_SOURCE_LOCATION (p),
+		  "SClang method parameter %<self%> conflicts with the "
+		  "implicit receiver");
+	return false;
+      }
+
   tree self = build_decl (DECL_SOURCE_LOCATION (method), PARM_DECL,
-			  get_identifier ("this"), self_type);
+			  self_id, self_type);
   DECL_ARG_TYPE (self) = self_type;
   DECL_ARTIFICIAL (self) = 1;
   DECL_CHAIN (self) = args->parms;

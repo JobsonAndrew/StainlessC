@@ -1,0 +1,9 @@
+struct Box {
+  int x;
+  void set (int self);
+};
+
+void Box::set (int self)
+{
+  self->x = self;
+}

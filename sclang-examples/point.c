@@ -9,7 +9,7 @@ struct Point {
 
 int Point::sum(void)
 {
-    return this->x + this->y;
+    return self->x + self->y;
 }
 
 int main(void)

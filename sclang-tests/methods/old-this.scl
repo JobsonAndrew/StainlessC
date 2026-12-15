@@ -1,0 +1,9 @@
+struct Box {
+  int x;
+  void f (void);
+};
+
+void Box::f (void)
+{
+  this->x = 0;
+}

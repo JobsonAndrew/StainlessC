@@ -6,9 +6,10 @@ StainlessClang.
 
 Этот файл фиксирует решения ветки `sclang`. Ветка `atomic-operators` (форк
 ветки `sclang`) добавляет атомарные операторы и переименовывает скрытый
-приёмник методов с `this` на `self`. Минимальная версия методов уже
-реализована во фронтенде C и проверена сборкой AVR-компилятора и генерацией
-кода для ATmega328P. Пример находится в `sclang-examples/point.c`.
+приёмник методов с `this` на `self`. Краткая сводка отличий от C и примеры —
+в [SCLANG-DIFFERENCES.md](SCLANG-DIFFERENCES.md). Минимальная версия методов
+уже реализована во фронтенде C и проверена сборкой AVR-компилятора и
+генерацией кода для ATmega328P. Пример находится в `sclang-examples/point.c`.
 
 ## Основа
 
@@ -153,7 +154,9 @@ ticks @+= 1;           // атомарный read-modify-write
 Операторы входят в SClang-расширения (`-fsclang`, включено по умолчанию); при
 `-fno-sclang` они не распознаются.
 
-Пример — `sclang-examples/atomic.scl`. Тесты — `sclang-tests/atomic/run-tests.sh`.
+Пример — `sclang-examples/atomic.scl`; пример с таймером и обработчиком
+прерывания — `sclang-examples/timer_ticks.scl`.
+Тесты — `sclang-tests/atomic/run-tests.sh`.
 
 ## Состояние реализации
 

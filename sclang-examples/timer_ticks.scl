@@ -1,0 +1,40 @@
+/* SClang example: timer interrupt and atomic access.
+   Target: ATmega328P / ATmega328PB.  PB0 toggles about every 0.8 seconds
+   with a 16 MHz clock.  */
+
+#include <avr/io.h>
+#include <avr/interrupt.h>
+#include <stdint.h>
+
+volatile uint16_t ticks;
+
+ISR(TIMER0_COMPA_vect)
+{
+    ticks @+= 1;
+}
+
+int main(void)
+{
+    DDRB |= _BV(PB0);
+
+    /* Timer0: CTC, clk/1024, compare interrupt every 250 timer ticks
+       (about 16 ms at 16 MHz).  */
+    TCCR0A = _BV(WGM01);
+    TCCR0B = _BV(CS02) | _BV(CS00);
+    OCR0A = 249;
+    TIMSK0 = _BV(OCIE0A);
+    sei();
+
+    uint16_t previous = 0;
+    for (;;)
+      {
+        uint16_t now = @ticks;
+        if ((uint16_t)(now - previous) >= 50)
+          {
+            previous = now;
+            @critical {
+              PORTB ^= _BV(PB0);
+            }
+          }
+      }
+}

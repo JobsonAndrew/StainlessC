@@ -153,30 +153,30 @@ async function testAtomicHighlighting() {
     );
 }
 
-async function testNestedThisHighlighting() {
+async function testNestedSelfHighlighting() {
     const grammar = await loadGrammar();
     const lines = [
         'int Point::sum(void)',
         '{',
-        '    return this->x + this->y;',
+        '    return self->x + self->y;',
         '}'
     ];
     let state = vsctm.INITIAL;
-    let foundThis = false;
+    let foundSelf = false;
     for (const line of lines) {
         const result = grammar.tokenizeLine(line, state);
         state = result.ruleStack;
         for (const token of result.tokens) {
-            if (line.slice(token.startIndex, token.endIndex) === 'this') {
-                foundThis = true;
+            if (line.slice(token.startIndex, token.endIndex) === 'self') {
+                foundSelf = true;
                 assert.ok(
-                    token.scopes.some(scope => scope.endsWith('variable.language.this.sclang')),
-                    'this inside a function body must be highlighted'
+                    token.scopes.some(scope => scope.endsWith('variable.language.self.sclang')),
+                    'self inside a function body must be highlighted'
                 );
             }
         }
     }
-    assert.ok(foundThis, 'the nested test must contain this');
+    assert.ok(foundSelf, 'the nested test must contain self');
 }
 
 function tokenTexts(grammar, line) {
@@ -191,14 +191,14 @@ async function testGrammar() {
     const grammar = await loadGrammar();
     assert.ok(grammar, 'SClang grammar must load');
 
-    const thisLine = '    return this->x + this->y;';
-    const thisTokens = tokenTexts(grammar, thisLine);
+    const selfLine = '    return self->x + self->y;';
+    const selfTokens = tokenTexts(grammar, selfLine);
     assert.ok(
-        thisTokens.some(token =>
-            token.text === 'this' &&
-            token.scopes.some(scope => scope.endsWith('variable.language.this.sclang'))
+        selfTokens.some(token =>
+            token.text === 'self' &&
+            token.scopes.some(scope => scope.endsWith('variable.language.self.sclang'))
         ),
-        'this should be highlighted as variable.language.this.sclang'
+        'self should be highlighted as variable.language.self.sclang'
     );
 
     const methodLine = 'int Point::sum(void)';
@@ -243,7 +243,7 @@ async function testGrammar() {
     testCompilerHelpers();
     await testGrammar();
     await testAtomicHighlighting();
-    await testNestedThisHighlighting();
+    await testNestedSelfHighlighting();
     console.log('All SClang VS Code extension tests passed.');
 })().catch(error => {
     console.error(error);

@@ -1,5 +1,11 @@
 # Change Log
 
+## 0.3.0
+
+- Rename the SClang implicit receiver from `this` to `self`.
+- In C/C++ files, highlight `self` only as `self->` so ordinary C
+  identifiers named `self` are not affected.
+
 ## 0.2.0
 
 - Highlight SClang atomic operators `:=`, `@=`, `@op=`, prefix `@`, and

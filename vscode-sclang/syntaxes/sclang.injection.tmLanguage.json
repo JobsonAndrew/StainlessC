@@ -16,7 +16,7 @@
       "include": "#sclang-atomic-load"
     },
     {
-      "include": "#sclang-this"
+      "include": "#sclang-self"
     },
     {
       "include": "#sclang-qualified-method"
@@ -39,9 +39,9 @@
       "name": "keyword.operator.atomic.load.sclang",
       "match": "@"
     },
-    "sclang-this": {
-      "name": "variable.language.this.sclang",
-      "match": "\\bthis\\b"
+    "sclang-self": {
+      "name": "variable.language.self.sclang",
+      "match": "\\bself\\b(?=\\s*->)"
     },
     "sclang-qualified-method": {
       "name": "meta.method.sclang",

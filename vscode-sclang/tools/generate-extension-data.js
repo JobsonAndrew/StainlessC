@@ -72,9 +72,9 @@ const sclangRules = {
         name: 'keyword.operator.atomic.load.sclang',
         match: '@'
     },
-    'sclang-this': {
-        name: 'variable.language.this.sclang',
-        match: '\\bthis\\b'
+    'sclang-self': {
+        name: 'variable.language.self.sclang',
+        match: '\\bself\\b'
     },
     'sclang-qualified-method': {
         name: 'meta.method.sclang',
@@ -97,13 +97,24 @@ const sclangGrammar = {
         { include: '#sclang-atomic-store' },
         { include: '#sclang-atomic-assign' },
         { include: '#sclang-atomic-load' },
-        { include: '#sclang-this' },
+        { include: '#sclang-self' },
         { include: '#sclang-qualified-method' },
         ...(cGrammar.patterns || [])
     ],
     repository: {
         ...(cGrammar.repository || {}),
         ...sclangRules
+    }
+};
+
+// In ordinary C/C++ files "self" is a common identifier.  Only highlight
+// it as the SClang receiver when it is used for member access, so that a
+// plain "self" variable in surrounding C code is left alone.
+const injectionRules = {
+    ...sclangRules,
+    'sclang-self': {
+        name: 'variable.language.self.sclang',
+        match: '\\bself\\b(?=\\s*->)'
     }
 };
 
@@ -117,10 +128,10 @@ const injectionGrammar = {
         { include: '#sclang-atomic-store' },
         { include: '#sclang-atomic-assign' },
         { include: '#sclang-atomic-load' },
-        { include: '#sclang-this' },
+        { include: '#sclang-self' },
         { include: '#sclang-qualified-method' }
     ],
-    repository: sclangRules
+    repository: injectionRules
 };
 
 fs.writeFileSync(

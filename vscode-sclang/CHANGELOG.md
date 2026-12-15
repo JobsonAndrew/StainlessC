@@ -1,5 +1,10 @@
 # Change Log
 
+## 0.2.0
+
+- Highlight SClang atomic operators `:=`, `@=`, `@op=`, prefix `@`, and
+  `@critical` in SClang, C, and C++ files.
+
 ## 0.1.1
 
 - Fix `this` highlighting inside SClang function bodies by applying the

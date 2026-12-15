@@ -6,10 +6,12 @@
 ## Возможности
 
 - Языковой режим **SClang** для файлов `.scl` и `.sclang`. В нём доступны
-  стандартная C-подсветка, а также ключевое слово `this` и объявления/вызовы
-  методов вида `Point::sum(...)`.
-- Дополнительная подсветка SClang-конструкций (`this`, `Type::method`) в
-  обычных файлах `.c` и `.cpp` без смены языкового режима.
+  стандартная C-подсветка, ключевое слово `this`, объявления/вызовы
+  методов вида `Point::sum(...)` и атомарные операторы `:=`, `@`, `@=`,
+  `@op=` и `@critical`.
+- Дополнительная подсветка SClang-конструкций (`this`, `Type::method`,
+  `:=`, `@=`, `@op=`, `@`, `@critical`) в обычных файлах `.c` и `.cpp` без
+  смены языкового режима.
 - Команда **SClang: Build Active File**:
   - компилирует текущий `.c`/`.scl`/`.sclang` файл;
   - собирает `.elf` и (по умолчанию) `.hex`;
@@ -38,7 +40,7 @@
 Установить собранный `.vsix`:
 
 ```powershell
-code --install-extension C:\avrgc\vscode-sclang\sclang-0.1.1.vsix
+code --install-extension C:\avrgc\vscode-sclang\sclang-0.2.0.vsix
 ```
 
 Либо открыть VS Code → Extensions → `...` → **Install from VSIX...**.

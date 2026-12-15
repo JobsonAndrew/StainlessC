@@ -108,6 +108,51 @@ async function loadGrammar() {
     return registry.loadGrammar('source.sclang');
 }
 
+function assertTokenHasScope(tokens, text, scopeSuffix, message) {
+    assert.ok(
+        tokens.some(token =>
+            token.text === text &&
+            token.scopes.some(scope => scope.endsWith(scopeSuffix))
+        ),
+        message
+    );
+}
+
+async function testAtomicHighlighting() {
+    const grammar = await loadGrammar();
+
+    assertTokenHasScope(
+        tokenTexts(grammar, '  x := y;'),
+        ':=',
+        'keyword.operator.assignment.atomic.sclang',
+        ':= should be highlighted as an atomic assignment operator'
+    );
+    assertTokenHasScope(
+        tokenTexts(grammar, '  v @= x;'),
+        '@=',
+        'keyword.operator.assignment.atomic.sclang',
+        '@= should be highlighted as an atomic assignment operator'
+    );
+    assertTokenHasScope(
+        tokenTexts(grammar, '  x @+= y;'),
+        '@+=',
+        'keyword.operator.assignment.atomic.sclang',
+        '@+= should be highlighted as an atomic read-modify-write operator'
+    );
+    assertTokenHasScope(
+        tokenTexts(grammar, '  return @source;'),
+        '@',
+        'keyword.operator.atomic.load.sclang',
+        'prefix @ should be highlighted as an atomic load operator'
+    );
+    assertTokenHasScope(
+        tokenTexts(grammar, '  @critical {'),
+        '@critical',
+        'keyword.control.critical.sclang',
+        '@critical should be highlighted as a critical section keyword'
+    );
+}
+
 async function testNestedThisHighlighting() {
     const grammar = await loadGrammar();
     const lines = [
@@ -197,6 +242,7 @@ async function testGrammar() {
 (async () => {
     testCompilerHelpers();
     await testGrammar();
+    await testAtomicHighlighting();
     await testNestedThisHighlighting();
     console.log('All SClang VS Code extension tests passed.');
 })().catch(error => {

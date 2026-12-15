@@ -2,7 +2,7 @@
   "name": "sclang",
   "displayName": "SClang",
   "description": "SClang (StainlessClang) language support for VS Code: syntax highlighting and one-click AVR builds.",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "publisher": "sclang",
   "license": "MIT",
   "engines": {

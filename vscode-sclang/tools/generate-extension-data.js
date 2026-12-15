@@ -56,6 +56,22 @@ fs.writeFileSync(
 const cGrammar = JSON.parse(fs.readFileSync(cGrammarPath, 'utf8'));
 
 const sclangRules = {
+    'sclang-critical': {
+        name: 'keyword.control.critical.sclang',
+        match: '@critical\\b(?=\\s*\\{)'
+    },
+    'sclang-atomic-store': {
+        name: 'keyword.operator.assignment.atomic.sclang',
+        match: ':='
+    },
+    'sclang-atomic-assign': {
+        name: 'keyword.operator.assignment.atomic.sclang',
+        match: '@(?:\\+=|-=|\\*=|/=|%=|&=|\\|=|\\^=|<<=|>>=|=(?!=))'
+    },
+    'sclang-atomic-load': {
+        name: 'keyword.operator.atomic.load.sclang',
+        match: '@'
+    },
     'sclang-this': {
         name: 'variable.language.this.sclang',
         match: '\\bthis\\b'
@@ -77,6 +93,10 @@ const sclangGrammar = {
     name: 'SClang',
     scopeName: 'source.sclang',
     patterns: [
+        { include: '#sclang-critical' },
+        { include: '#sclang-atomic-store' },
+        { include: '#sclang-atomic-assign' },
+        { include: '#sclang-atomic-load' },
         { include: '#sclang-this' },
         { include: '#sclang-qualified-method' },
         ...(cGrammar.patterns || [])
@@ -93,6 +113,10 @@ const injectionGrammar = {
     injectionSelector:
         'L:source.sclang - string - comment, L:source.c - string - comment, L:source.cpp - string - comment',
     patterns: [
+        { include: '#sclang-critical' },
+        { include: '#sclang-atomic-store' },
+        { include: '#sclang-atomic-assign' },
+        { include: '#sclang-atomic-load' },
         { include: '#sclang-this' },
         { include: '#sclang-qualified-method' }
     ],

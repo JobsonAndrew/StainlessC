@@ -4,8 +4,9 @@
 
 .DESCRIPTION
     1. Копирует тулчейн во временный stage-каталог.
-    2. Убирает отладочную информацию из .exe (strip --strip-unneeded).
-    3. Добавляет runtime DLL MSYS2, обёртки sclang-*.cmd, README, лицензии и docs.
+    2. Убирает отладочную информацию из .exe (strip --strip-unneeded) и AVR-архивов.
+    3. Добавляет runtime DLL MSYS2, обёртки sclang-*.cmd, README, лицензии, docs
+       и VSIX расширения VS Code (по умолчанию последний sclang-*.vsix из vscode-sclang).
     4. Проверяет, что stage-тулчейн собирает примеры без C:\msys64 в PATH.
     5. Компилирует Inno Setup установщик.
 
@@ -23,6 +24,7 @@ param(
     [string]$StageDir = '',
     [string]$OutputDir = '',
     [string]$Iscc = '',
+    [string]$Vsix = '',
     [switch]$KeepStage,
     [switch]$SkipSelfTest
 )
@@ -47,6 +49,22 @@ Assert-Path (Join-Path $Toolchain 'bin\avr-objcopy.exe') 'avr-objcopy.exe'
 Assert-Path (Join-Path $Toolchain 'libexec\gcc\avr\16.2.0\cc1.exe') 'cc1.exe'
 Assert-Path (Join-Path $Msys2Bin 'strip.exe') 'MSYS2 strip.exe'
 Assert-Path (Join-Path $PSScriptRoot 'sclang-toolchain.iss') 'Inno Setup script'
+
+if (-not $Vsix) {
+    $vsixDir = Join-Path $RepoRoot 'vscode-sclang'
+    if (Test-Path -LiteralPath $vsixDir) {
+        $candidates = Get-ChildItem -LiteralPath $vsixDir -File -Filter 'sclang-*.vsix' -ErrorAction SilentlyContinue |
+            Sort-Object LastWriteTime -Descending
+        if ($candidates) {
+            $Vsix = $candidates[0].FullName
+        }
+    }
+}
+if (-not $Vsix -or -not (Test-Path -LiteralPath $Vsix)) {
+    throw 'VSIX расширения VS Code не найден. Соберите расширение (vscode-sclang\sclang-*.vsix) или укажите -Vsix <path>.'
+}
+$Vsix = [System.IO.Path]::GetFullPath($Vsix)
+Write-Host ("VSIX расширения: {0}" -f $Vsix)
 
 if ($StageDir -eq $Toolchain) {
     throw 'StageDir не должен совпадать с каталогом исходного тулчейна.'
@@ -136,7 +154,7 @@ finally {
 }
 Write-Host ("  Удалена отладочная информация из {0} AVR-архивов." -f $archiveIndex)
 
-Write-Host '[3/6] Runtime DLL, обёртки, документация и лицензии'
+Write-Host '[3/6] Runtime DLL, обёртки, документация, лицензии и VSIX расширения'
 $stageBin = Join-Path $StageDir 'bin'
 foreach ($dll in $RuntimeDlls) {
     Copy-Item -LiteralPath (Join-Path $Msys2Bin $dll) -Destination (Join-Path $stageBin $dll) -Force
@@ -153,6 +171,12 @@ foreach ($wrapper in Get-ChildItem -LiteralPath $wrappersDir -File -Filter '*.cm
 }
 
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'toolchain-README.txt') -Destination (Join-Path $StageDir 'README.txt') -Force
+
+$extensionDir = Join-Path $StageDir 'extension'
+New-Item -ItemType Directory -Force -Path $extensionDir | Out-Null
+$stageVsix = Join-Path $extensionDir 'sclang.vsix'
+Copy-Item -LiteralPath $Vsix -Destination $stageVsix -Force
+Write-Host ("  VSIX расширения VS Code: {0} -> extension\sclang.vsix" -f $Vsix)
 
 $docsDir = Join-Path $StageDir 'docs'
 New-Item -ItemType Directory -Force -Path $docsDir | Out-Null
@@ -242,7 +266,11 @@ if (-not $installer) {
 }
 $hash = (Get-FileHash -LiteralPath $installer.FullName -Algorithm SHA256).Hash
 $hashFile = $installer.FullName + '.sha256'
-Set-Content -LiteralPath $hashFile -Value ("{0}  {1}" -f $hash, $installer.Name) -Encoding ascii
+[System.IO.File]::WriteAllText(
+    $hashFile,
+    ("{0}  {1}`n" -f $hash, $installer.Name),
+    [System.Text.Encoding]::ASCII
+)
 
 Write-Host ''
 Write-Host ("Готово: {0}" -f $installer.FullName)

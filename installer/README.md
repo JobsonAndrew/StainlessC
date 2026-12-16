@@ -21,6 +21,13 @@ SClang (GCC 16.2.0 + Binutils 2.47 + AVR-LibC 2.3.2), собранный Inno Se
   добавляет `<установка>\bin` в **начало** системного `PATH` (чтобы runtime DLL
   тулчейна имели приоритет над возможной отдельной установкой MSYS2); при
   удалении установщик убирает только ту запись PATH, которую добавил сам.
+- По умолчанию (задача «Установить расширение SClang для VS Code») запускает
+  `code --install-extension` для встроенного `extension\sclang.vsix`, если
+  находит CLI VS Code (в `%LOCALAPPDATA%\Programs\Microsoft VS Code`, Program
+  Files, `Program Files (x86)` или `PATH`; также ищется Insiders). Если VS Code
+  не найден, установка продолжается, а VSIX остаётся в
+  `<установка>\extension\sclang.vsix` для ручной установки. Галочку можно
+  снять.
 - Создаёт ярлыки в меню «Пуск»: README, Examples, SClang Command Prompt,
   Uninstall.
 - Умеет удаляться штатным средством Windows / Inno Setup.
@@ -31,6 +38,8 @@ SClang (GCC 16.2.0 + Binutils 2.47 + AVR-LibC 2.3.2), собранный Inno Se
 
 - исходный тулчейн — по умолчанию `C:\sclang-toolchain`
   (`bin\avr-gcc.exe`, `libexec\gcc\avr\16.2.0\cc1.exe` и т.д.);
+- собранный VSIX расширения VS Code (`vscode-sclang\sclang-*.vsix`); по
+  умолчанию берётся самый свежий, либо путь задаётся параметром `-Vsix`;
 - MSYS2 в `C:\msys64\usr\bin` (нужны `strip.exe` и runtime DLL:
   `msys-2.0.dll`, `msys-gcc_s-seh-1.dll`, `msys-gmp-10.dll`,
   `msys-isl-23.dll`, `msys-mpc-3.dll`, `msys-mpfr-6.dll`);
@@ -66,6 +75,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\installer\build-installer.
 | `-StageDir <path>` | Каталог staging (по умолчанию `installer\stage`). |
 | `-OutputDir <path>` | Каталог результата (по умолчанию `installer\dist`). |
 | `-Iscc <path>` | Путь к `ISCC.exe`. |
+| `-Vsix <path>` | VSIX расширения VS Code, встраиваемый в установщик (по умолчанию — самый свежий `vscode-sclang\sclang-*.vsix`). |
 | `-KeepStage` | Не удалять staging-каталог после сборки. |
 | `-SkipSelfTest` | Пропустить проверочную сборку примеров. |
 
@@ -77,7 +87,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\installer\build-installer.
 ## Файлы
 
 - `sclang-toolchain.iss` — скрипт Inno Setup (файлы, ярлыки, PATH,
-  деинсталляция, русский/английский интерфейс).
+  деинсталляция, опциональная установка расширения VS Code, русский/английский
+  интерфейс).
 - `build-installer.ps1` — staging, strip, упаковка, self-test, вызов ISCC.
 - `wrappers/` — шаблоны `sclang-*.cmd` и `sclang-env.cmd` без MSYS2.
 - `toolchain-README.txt` — README, который попадёт в установленный тулчейн.
@@ -93,8 +104,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\installer\build-installer.
   в мастере.
 - Если тулчейн установлен не в `C:\sclang-toolchain`, укажите этот каталог в
   настройке `sclang.toolchainPath` VS Code-расширения.
-- Установщик не включает VS Code-расширение; оно ставится отдельно из
-  `sclang-0.5.0.vsix`.
+- Установщик включает `extension\sclang.vsix` и может поставить расширение в
+  VS Code по галочке. Если VS Code не найден или галочка снята, VSIX остаётся
+  в каталоге установки; его можно поставить вручную:
+  `code --install-extension <установка>\extension\sclang.vsix`.
 - Полный исходный код GCC/SClang — в репозитории
   https://github.com/JobsonAndrew/SClang; исходники Binutils, AVR-LibC и
   MSYS2 — в соответствующих upstream-проектах.

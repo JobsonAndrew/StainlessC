@@ -54,6 +54,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "addtopath"; Description: "Добавить каталог bin тулчейна в системный PATH"; GroupDescription: "Дополнительные задачи:"; Flags: checkedonce
+Name: "installvsix"; Description: "Установить расширение SClang для VS Code"; GroupDescription: "Дополнительные задачи:"; Flags: checkedonce
 
 [Files]
 Source: "{#StageDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -136,10 +137,151 @@ begin
   RegWriteExpandStringValue(HKLM, EnvKey, 'Path', NewPath);
 end;
 
+function FindCodeCli(): string;
+var
+  Candidate, Path, Dir: string;
+  I: Integer;
+begin
+  Result := '';
+
+  Candidate := ExpandConstant('{localappdata}\Programs\Microsoft VS Code\bin\code.cmd');
+  if FileExists(Candidate) then
+  begin
+    Result := Candidate;
+    Exit;
+  end;
+
+  Candidate := ExpandConstant('{pf}\Microsoft VS Code\bin\code.cmd');
+  if FileExists(Candidate) then
+  begin
+    Result := Candidate;
+    Exit;
+  end;
+
+  Candidate := ExpandConstant('{pf32}\Microsoft VS Code\bin\code.cmd');
+  if FileExists(Candidate) then
+  begin
+    Result := Candidate;
+    Exit;
+  end;
+
+  Candidate := ExpandConstant('{localappdata}\Programs\Microsoft VS Code Insiders\bin\code-insiders.cmd');
+  if FileExists(Candidate) then
+  begin
+    Result := Candidate;
+    Exit;
+  end;
+
+  Candidate := ExpandConstant('{pf}\Microsoft VS Code Insiders\bin\code-insiders.cmd');
+  if FileExists(Candidate) then
+  begin
+    Result := Candidate;
+    Exit;
+  end;
+
+  Candidate := ExpandConstant('{pf32}\Microsoft VS Code Insiders\bin\code-insiders.cmd');
+  if FileExists(Candidate) then
+  begin
+    Result := Candidate;
+    Exit;
+  end;
+
+  Path := GetEnv('PATH');
+  while Path <> '' do
+  begin
+    I := Pos(';', Path);
+    if I = 0 then
+    begin
+      Dir := Path;
+      Path := '';
+    end
+    else
+    begin
+      Dir := Copy(Path, 1, I - 1);
+      Delete(Path, 1, I);
+    end;
+    if Dir <> '' then
+    begin
+      Candidate := NormalizeDir(Dir) + '\code.cmd';
+      if FileExists(Candidate) then
+      begin
+        Result := Candidate;
+        Exit;
+      end;
+      Candidate := NormalizeDir(Dir) + '\code-insiders.cmd';
+      if FileExists(Candidate) then
+      begin
+        Result := Candidate;
+        Exit;
+      end;
+    end;
+  end;
+end;
+
+procedure InstallVsCodeExtension();
+var
+  CodeCli, VsixPath, Params: string;
+  ResultCode: Integer;
+begin
+  VsixPath := ExpandConstant('{app}\extension\sclang.vsix');
+  if not FileExists(VsixPath) then
+  begin
+    Log('SClang VSIX not found: ' + VsixPath);
+    Exit;
+  end;
+
+  CodeCli := FindCodeCli();
+  if CodeCli = '' then
+  begin
+    Log('VS Code CLI not found; extension was not installed.');
+    SuppressibleMsgBox(
+      'VS Code не найден. Расширение SClang не установлено.' + #13#10 +
+      'Установите его вручную из файла: ' + VsixPath,
+      mbInformation, MB_OK, IDOK);
+    Exit;
+  end;
+
+  Params := '/C ""' + CodeCli + '" --install-extension "' + VsixPath + '" --force"';
+  Log('Installing VS Code extension via: ' + CodeCli);
+  if ExecAsOriginalUser(ExpandConstant('{cmd}'), Params, ExpandConstant('{app}'),
+      SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+  begin
+    if ResultCode = 0 then
+    begin
+      Log('VS Code extension installed successfully.');
+      SuppressibleMsgBox(
+        'Расширение SClang установлено в VS Code.' + #13#10 +
+        'Перезапустите VS Code, чтобы оно активировалось.',
+        mbInformation, MB_OK, IDOK);
+    end
+    else
+    begin
+      Log('code --install-extension failed with exit code ' + IntToStr(ResultCode));
+      SuppressibleMsgBox(
+        'Не удалось установить расширение SClang (код ' + IntToStr(ResultCode) + ').' + #13#10 +
+        'Установите его вручную из файла: ' + VsixPath,
+        mbError, MB_OK, IDOK);
+    end;
+  end
+  else
+  begin
+    Log('Failed to start cmd.exe for VS Code extension installation.');
+    SuppressibleMsgBox(
+      'Не удалось запустить установку расширения VS Code.' + #13#10 +
+      'Установите его вручную из файла: ' + VsixPath,
+      mbError, MB_OK, IDOK);
+  end;
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
-  if (CurStep = ssPostInstall) and WizardIsTaskSelected('addtopath') then
-    AddToPath();
+  if CurStep = ssPostInstall then
+  begin
+    if WizardIsTaskSelected('addtopath') then
+      AddToPath();
+    if WizardIsTaskSelected('installvsix') then
+      InstallVsCodeExtension();
+  end;
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);

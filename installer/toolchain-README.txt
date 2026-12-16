@@ -1,7 +1,7 @@
-﻿SClang AVR8 toolchain
+SClang AVR8 toolchain
 =====================
 
-Версия: 0.4.1 (GCC 16.2.0 + SClang)
+Версия: 0.5.0 (GCC 16.2.0 + SClang)
 
 Состав:
   - GCC 16.2.0 (C frontend SClang, target avr)
@@ -69,6 +69,21 @@ self->value). Прежнее имя this больше не поддержива�
 распознаёт их как C. Пример на SClang: examples\led_counter.scl.
 Пример атомарных операторов: examples\atomic.scl.
 Пример с таймером и атомарным счётчиком: examples\timer_ticks.scl.
+
+Отладка
+-------
+
+Для сборки ELF с отладочной информацией добавьте -g -gdwarf-4 (или
+-gdwarf-2), например:
+
+  avr-gcc -mmcu=atmega328pb -O0 -g -gdwarf-4 examples\led_counter.scl -o led.elf
+
+AVR-GDB в комплект не входит. Подойдёт avr-gdb из Atmel Studio/Microchip XC8,
+а также более новые сборки GNU GDB для AVR. Расширение SClang для VS Code
+запускает GDB автоматически и умеет работать с симулятором (target sim) и
+удалёнными целями (target remote). Отладочная информация библиотек из
+libgcc.a удалена, поэтому старый AVR-GDB 7.8 корректно читает DWARF
+пользовательского кода.
 
 Документация находится в каталоге docs:
   docs\SCLANG.md

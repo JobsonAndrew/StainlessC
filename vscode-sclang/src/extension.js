@@ -6,6 +6,7 @@ const path = require('path');
 const compiler = require('./compiler');
 const project = require('./project');
 const MCUS = require('./mcus');
+const { LanguageClient, TransportKind } = require('vscode-languageclient/node');
 
 const PREFERRED_MCUS = [
     'atmega328pb',
@@ -25,6 +26,7 @@ let mcuStatusBar;
 let buildStatusBar;
 let projectStatusBar;
 let isBuilding = false;
+let languageClient;
 
 function getConfiguration(uri) {
     return vscode.workspace.getConfiguration('sclang', uri);
@@ -190,7 +192,8 @@ async function reportMissingTool(toolPath, setting) {
     }
 }
 
-async function buildActive(argument) {
+async function buildActive(argument, options) {
+    const debug = Boolean(options && options.debug);
     if (isBuilding) {
         vscode.window.showInformationMessage('SClang: a build is already running.');
         return;
@@ -210,9 +213,12 @@ async function buildActive(argument) {
     const toolchainPath = String(config.get('toolchainPath') || '').trim();
     const msys2BinPath = String(config.get('msys2BinPath') || '').trim();
     const mcu = config.get('mcu') || 'atmega328pb';
-    const optimization = config.get('optimization') || '-Os';
-    const extraFlags = config.get('extraCompilerFlags') || [];
-    const generateHex = config.get('generateHex') !== false;
+    const optimization = debug ? '-O0' : (config.get('optimization') || '-Os');
+    const extraFlags = [
+        ...(config.get('extraCompilerFlags') || []),
+        ...(debug ? ['-g', '-gdwarf-4'] : [])
+    ];
+    const generateHex = debug ? false : config.get('generateHex') !== false;
     const workspaceFolder = vscode.workspace.getWorkspaceFolder(sourceUri);
     const workspaceRoot = workspaceFolder ? workspaceFolder.uri.fsPath : undefined;
 
@@ -232,11 +238,18 @@ async function buildActive(argument) {
         return;
     }
 
-    const outputs = compiler.getOutputPaths(
+    let outputs = compiler.getOutputPaths(
         sourcePath,
         config.get('outputDirectory'),
         workspaceRoot
     );
+    if (debug) {
+        outputs = {
+            ...outputs,
+            elfPath: outputs.elfPath.replace(/\.elf$/i, '-debug.elf'),
+            hexPath: outputs.hexPath.replace(/\.hex$/i, '-debug.hex')
+        };
+    }
     try {
         fs.mkdirSync(outputs.outDir, { recursive: true });
     } catch (error) {
@@ -377,7 +390,24 @@ async function buildActive(argument) {
     }
 }
 
-async function buildProject(argument) {
+async function buildDebug(argument) {
+    const sourceUri = resolveSourceUri(argument);
+    if (!sourceUri || !isBuildable(sourceUri)) {
+        vscode.window.showErrorMessage(
+            'SClang: open a .c, .scl or .sclang source file first.'
+        );
+        return;
+    }
+    const manifestPath = findProjectForUri(sourceUri);
+    if (manifestPath) {
+        await buildProject(sourceUri, { debug: true });
+    } else {
+        await buildActive(sourceUri, { debug: true });
+    }
+}
+
+async function buildProject(argument, options) {
+    const debug = Boolean(options && options.debug);
     if (isBuilding) {
         vscode.window.showInformationMessage('SClang: a build is already running.');
         return;
@@ -436,14 +466,19 @@ async function buildProject(argument) {
     const toolchainPath = String(projectConfig.get('toolchainPath') || '').trim();
     const msys2BinPath = String(projectConfig.get('msys2BinPath') || '').trim();
     const mcu = manifest.mcu || projectConfig.get('mcu') || 'atmega328pb';
-    const optimization = manifest.optimization || projectConfig.get('optimization') || '-Os';
+    const optimization = debug
+        ? '-O0'
+        : (manifest.optimization || projectConfig.get('optimization') || '-Os');
     const extraFlags = [
         ...(projectConfig.get('extraCompilerFlags') || []),
-        ...manifest.compilerFlags
+        ...manifest.compilerFlags,
+        ...(debug ? ['-g', '-gdwarf-4'] : [])
     ];
-    const generateHex = manifest.generateHex !== undefined
-        ? manifest.generateHex
-        : projectConfig.get('generateHex') !== false;
+    const generateHex = debug
+        ? false
+        : (manifest.generateHex !== undefined
+            ? manifest.generateHex
+            : projectConfig.get('generateHex') !== false);
 
     if (!toolchainPath) {
         await reportMissingTool('(toolchain path is empty)', 'sclang.toolchainPath');
@@ -477,8 +512,9 @@ async function buildProject(argument) {
         workspaceRoot
     );
     const objDir = path.join(outDir, 'obj');
-    const elfPath = path.join(outDir, `${manifest.outputName}.elf`);
-    const hexPath = path.join(outDir, `${manifest.outputName}.hex`);
+    const outputBase = `${manifest.outputName}${debug ? '-debug' : ''}`;
+    const elfPath = path.join(outDir, `${outputBase}.elf`);
+    const hexPath = path.join(outDir, `${outputBase}.hex`);
     const includeDirectories = manifest.includeDirectories
         .map(directory => path.resolve(projectDirectory, directory));
 
@@ -752,6 +788,148 @@ async function cleanOutput(argument) {
     }
 }
 
+function startLanguageServer(context) {
+    const serverModule = context.asAbsolutePath(path.join('out', 'server.js'));
+    const serverOptions = {
+        run: {
+            module: serverModule,
+            transport: TransportKind.ipc
+        },
+        debug: {
+            module: serverModule,
+            transport: TransportKind.ipc,
+            options: {
+                execArgv: ['--nolazy', '--inspect=6009']
+            }
+        }
+    };
+    const clientOptions = {
+        documentSelector: [
+            { scheme: 'file', language: 'sclang' }
+        ],
+        synchronize: {
+            configurationSection: 'sclang'
+        },
+        outputChannel
+    };
+    languageClient = new LanguageClient(
+        'sclang',
+        'SClang Language Server',
+        serverOptions,
+        clientOptions
+    );
+    context.subscriptions.push(languageClient);
+    languageClient.start().catch(error => {
+        outputChannel.appendLine(`[SClang LSP] ${error && error.stack ? error.stack : error}`);
+    });
+}
+
+function debugProgramForUri(uri) {
+    if (!uri || uri.scheme !== 'file') {
+        return undefined;
+    }
+    const filePath = uri.fsPath;
+    const config = getConfiguration(uri);
+    const workspaceFolder = vscode.workspace.getWorkspaceFolder(uri);
+    const workspaceRoot = workspaceFolder ? workspaceFolder.uri.fsPath : undefined;
+    const manifestPath = findProjectForUri(uri);
+    if (manifestPath) {
+        try {
+            const manifest = project.loadManifest(manifestPath);
+            const outDir = compiler.resolveOutputDirectory(
+                manifest.outputDirectory !== undefined
+                    ? manifest.outputDirectory
+                    : config.get('outputDirectory'),
+                manifest.directory,
+                workspaceRoot
+            );
+            return path.join(outDir, `${manifest.outputName}-debug.elf`);
+        } catch (error) {
+            // Fall through to single-file path.
+        }
+    }
+    const outputs = compiler.getOutputPaths(
+        filePath,
+        config.get('outputDirectory'),
+        workspaceRoot
+    );
+    return outputs.elfPath.replace(/\.elf$/i, '-debug.elf');
+}
+
+class SclangDebugConfigurationProvider {
+    provideDebugConfigurations(folder, token) {
+        return [
+            {
+                type: 'sclang',
+                request: 'launch',
+                name: 'SClang: AVR-GDB Simulator',
+                target: 'simulator',
+                stopAtEntry: true
+            },
+            {
+                type: 'sclang',
+                request: 'launch',
+                name: 'SClang: AVR-GDB Remote',
+                target: 'remote',
+                remote: 'localhost:1234',
+                stopAtEntry: true
+            }
+        ];
+    }
+
+    resolveDebugConfiguration(folder, config, token) {
+        const editor = vscode.window.activeTextEditor;
+        const activeUri = editor && editor.document.uri.scheme === 'file'
+            ? editor.document.uri
+            : undefined;
+        if (!config.type && !config.request && !config.name) {
+            config.type = 'sclang';
+            config.request = 'launch';
+            config.name = 'SClang: Debug Active File';
+            config.target = 'simulator';
+            config.stopAtEntry = true;
+        }
+        if (!config.program) {
+            config.program = debugProgramForUri(activeUri);
+        }
+        if (config.program && activeUri) {
+            const settings = getConfiguration(activeUri);
+            if (!config.gdbPath) {
+                const configuredGdb = String(settings.get('gdbPath') || '').trim();
+                if (configuredGdb) {
+                    config.gdbPath = configuredGdb;
+                }
+            }
+            if (!config.cwd && activeUri) {
+                config.cwd = path.dirname(activeUri.fsPath);
+            }
+        }
+        return config;
+    }
+}
+
+class SclangDebugAdapterFactory {
+    constructor(context) {
+        this.context = context;
+    }
+
+    createDebugAdapterDescriptor(session, executable) {
+        const adapterPath = this.context.asAbsolutePath(
+            path.join('out', 'debugAdapter.js')
+        );
+        return new vscode.DebugAdapterExecutable(
+            process.execPath,
+            [adapterPath],
+            {
+                env: {
+                    ...process.env,
+                    ELECTRON_RUN_AS_NODE: '1'
+                }
+            }
+        );
+    }
+}
+
 function activate(context) {
     outputChannel = vscode.window.createOutputChannel('SClang');
     diagnosticsCollection = vscode.languages.createDiagnosticCollection('sclang');
@@ -779,7 +957,16 @@ function activate(context) {
         buildStatusBar,
         projectStatusBar,
         vscode.commands.registerCommand('sclang.buildActive', buildActive),
+        vscode.commands.registerCommand('sclang.buildDebug', buildDebug),
         vscode.commands.registerCommand('sclang.buildProject', buildProject),
+        vscode.debug.registerDebugConfigurationProvider(
+            'sclang',
+            new SclangDebugConfigurationProvider()
+        ),
+        vscode.debug.registerDebugAdapterDescriptorFactory(
+            'sclang',
+            new SclangDebugAdapterFactory(context)
+        ),
         vscode.commands.registerCommand('sclang.selectMcu', selectMcu),
         vscode.commands.registerCommand('sclang.clean', cleanOutput),
         vscode.window.onDidChangeActiveTextEditor(updateStatusBars),
@@ -789,6 +976,8 @@ function activate(context) {
             }
         })
     );
+
+    startLanguageServer(context);
 
     updateStatusBars();
 }

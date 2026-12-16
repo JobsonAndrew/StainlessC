@@ -196,6 +196,28 @@ function buildProjectLinkArguments(options) {
     ];
 }
 
+function buildSyntaxCheckArguments(options) {
+    const {
+        mcu,
+        optimization,
+        extraFlags,
+        includeDirectories,
+        sourcePath
+    } = options;
+    return [
+        '-x', 'c',
+        `-mmcu=${mcu}`,
+        optimization,
+        '-Wall',
+        '-fsclang',
+        '-fdiagnostics-color=never',
+        '-fsyntax-only',
+        ...(includeDirectories || []).map(directory => `-I${directory}`),
+        ...(extraFlags || []),
+        sourcePath
+    ];
+}
+
 module.exports = {
     SOURCE_EXTENSIONS,
     findTool,
@@ -206,5 +228,6 @@ module.exports = {
     getOutputPaths,
     buildCompilerArguments,
     buildProjectCompileArguments,
-    buildProjectLinkArguments
+    buildProjectLinkArguments,
+    buildSyntaxCheckArguments
 };

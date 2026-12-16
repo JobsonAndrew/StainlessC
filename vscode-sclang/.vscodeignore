@@ -3,5 +3,8 @@
 node_modules/**
 tools/**
 test/**
+src/**
+server/**
+scripts/**
 package-lock.json
 *.vsix

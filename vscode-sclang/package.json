@@ -1,33 +1,49 @@
 {
   "name": "sclang",
   "displayName": "SClang",
-  "description": "SClang (StainlessClang) language support for VS Code: syntax highlighting, one-click AVR builds and multi-file project builds.",
-  "version": "0.4.1",
+  "description": "SClang (StainlessClang) language support for VS Code: syntax highlighting, LSP, one-click AVR builds, project builds and AVR-GDB debugging.",
+  "version": "0.5.0",
   "publisher": "sclang",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/JobsonAndrew/SClang.git",
+    "directory": "vscode-sclang"
+  },
+  "homepage": "https://github.com/JobsonAndrew/SClang/tree/main/vscode-sclang#readme",
+  "bugs": {
+    "url": "https://github.com/JobsonAndrew/SClang/issues"
+  },
   "engines": {
     "vscode": "^1.85.0"
   },
   "categories": [
     "Programming Languages",
-    "Compilers"
+    "Compilers",
+    "Debuggers"
   ],
   "keywords": [
     "SClang",
     "StainlessClang",
     "AVR",
     "ATmega328PB",
-    "avr-gcc"
+    "avr-gcc",
+    "LSP",
+    "debugger",
+    "avr-gdb"
   ],
-  "main": "./src/extension.js",
+  "main": "./out/extension.js",
   "activationEvents": [
     "onLanguage:sclang",
     "onLanguage:c",
     "onLanguage:cpp",
     "onCommand:sclang.buildActive",
+    "onCommand:sclang.buildDebug",
     "onCommand:sclang.buildProject",
     "onCommand:sclang.selectMcu",
-    "onCommand:sclang.clean"
+    "onCommand:sclang.clean",
+    "onDebug",
+    "onDebugResolve:sclang"
   ],
   "contributes": {
     "languages": [
@@ -67,6 +83,12 @@
         "title": "Build Active File",
         "category": "SClang",
         "icon": "$(play)"
+      },
+      {
+        "command": "sclang.buildDebug",
+        "title": "Build Debug File",
+        "category": "SClang",
+        "icon": "$(bug)"
       },
       {
         "command": "sclang.buildProject",
@@ -124,6 +146,66 @@
         "command": "sclang.buildProject",
         "key": "ctrl+alt+shift+b",
         "when": "editorLangId == sclang || editorLangId == c || editorLangId == cpp"
+      }
+    ],
+    "debuggers": [
+      {
+        "type": "sclang",
+        "label": "SClang AVR-GDB",
+        "languages": [
+          "sclang"
+        ],
+        "configurationAttributes": {
+          "launch": {
+            "properties": {
+              "program": {
+                "type": "string",
+                "description": "Path to the ELF file with debug information (-g -gdwarf-4)."
+              },
+              "target": {
+                "type": "string",
+                "enum": [
+                  "simulator",
+                  "remote"
+                ],
+                "default": "simulator",
+                "description": "Debug target: built-in AVR-GDB simulator or a remote GDB server."
+              },
+              "remote": {
+                "type": "string",
+                "description": "host:port of the remote GDB server (for target=remote)."
+              },
+              "gdbPath": {
+                "type": "string",
+                "description": "Path to avr-gdb.exe. Overrides the sclang.gdbPath setting."
+              },
+              "stopAtEntry": {
+                "type": "boolean",
+                "default": true,
+                "description": "Stop at main before running the program."
+              },
+              "load": {
+                "type": "boolean",
+                "description": "Download the ELF to the target after connecting (default: true for simulator, false for remote)."
+              },
+              "cwd": {
+                "type": "string",
+                "description": "Working directory for GDB."
+              },
+              "args": {
+                "type": "string",
+                "description": "Arguments passed to the target program."
+              },
+              "additionalGdbCommands": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Extra MI commands sent to GDB after connecting."
+              }
+            }
+          }
+        }
       }
     ],
     "configuration": {
@@ -187,16 +269,31 @@
           "default": "sclang.project.json",
           "scope": "resource",
           "description": "Name of the multi-file project manifest. The extension searches for it upwards from the current file or workspace folder."
+        },
+        "sclang.gdbPath": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "description": "Path to avr-gdb.exe for debugging. Leave empty to auto-detect a GDB installed with Atmel Studio, Microchip XC8 or in PATH."
         }
       }
     }
   },
   "scripts": {
-    "test": "node test/test.js",
+    "build": "node scripts/build.js",
+    "vscode:prepublish": "node scripts/build.js",
+    "test": "node test/test.js && node test/lsp-smoke.js",
+    "test:lsp": "node test/lsp-smoke.js",
     "package": "vsce package"
   },
   "devDependencies": {
+    "@vscode/debugadapter": "^1.68.0",
+    "@vscode/debugprotocol": "^1.68.0",
     "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2",
+    "vscode-languageclient": "^9.0.1",
+    "vscode-languageserver": "^9.0.1",
+    "vscode-languageserver-textdocument": "^1.0.16",
     "vscode-oniguruma": "^2.0.1",
     "vscode-textmate": "^9.4.1"
   }

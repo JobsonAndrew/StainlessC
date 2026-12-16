@@ -8,6 +8,9 @@ const vsctm = require('vscode-textmate');
 const oniguruma = require('vscode-oniguruma');
 const compiler = require('../src/compiler');
 const project = require('../src/project');
+const model = require('../server/sclangModel');
+const { SourceIndex } = require('../server/workspaceIndex');
+const { parseResults } = require('../src/mi');
 const MCUS = require('../src/mcus');
 
 const extensionRoot = path.resolve(__dirname, '..');
@@ -99,6 +102,90 @@ function testCompilerHelpers() {
     assert.strictEqual(linkArgs[linkArgs.length - 1], 'build\\firmware.elf');
     assert.ok(MCUS.length > 300);
     assert.ok(MCUS.includes('atmega328pb'));
+
+    const checkArgs = compiler.buildSyntaxCheckArguments({
+        mcu: 'atmega328pb',
+        optimization: '-Os',
+        extraFlags: ['-DFOO=1'],
+        includeDirectories: ['C:\\proj\\include'],
+        sourcePath: 'C:\\proj\\src\\main.scl'
+    });
+    assert.ok(checkArgs.includes('-fsyntax-only'));
+    assert.ok(checkArgs.includes('-fsclang'));
+    assert.ok(checkArgs.includes('-IC:\\proj\\include'));
+    assert.ok(checkArgs.includes('-DFOO=1'));
+    assert.strictEqual(checkArgs[checkArgs.length - 1], 'C:\\proj\\src\\main.scl');
+}
+
+function testModelAndIndex() {
+    const sample = [
+        'typedef struct Point_t {',
+        '    int x;',
+        '    volatile uint8_t flags;',
+        '    int sum(void);',
+        '    void bump(int delta);',
+        '} Point_t;',
+        '',
+        'Point_t points[2];',
+        'static const uint8_t mask = 0x0f;',
+        'int Point_t::sum(void)',
+        '{',
+        '    return self->x;',
+        '}',
+        ''
+    ].join('\n');
+    const parsed = model.parseSource(sample);
+    assert.strictEqual(parsed.structs.length, 1);
+    const point = parsed.structs[0];
+    assert.strictEqual(point.name, 'Point_t');
+    assert.deepStrictEqual(point.fields.map(field => field.name), ['x', 'flags']);
+    assert.deepStrictEqual(point.methods.map(method => method.name), ['sum', 'bump']);
+    assert.strictEqual(point.methods[0].container, 'Point_t');
+    assert.ok(parsed.methods.some(method =>
+        method.isDefinition && method.container === 'Point_t' && method.name === 'sum'));
+    assert.strictEqual(parsed.globals.find(global => global.name === 'points').baseType, 'Point_t');
+    assert.strictEqual(parsed.globals.find(global => global.name === 'mask').baseType, 'uint8_t');
+
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'sclang-model-'));
+    try {
+        fs.writeFileSync(path.join(tempRoot, 'point.h'), [
+            'typedef struct Point_t {',
+            '    int x;',
+            '    int sum(void);',
+            '} Point_t;',
+            ''
+        ].join('\n'));
+        fs.writeFileSync(path.join(tempRoot, 'point.scl'), [
+            'Point_t points;',
+            'int Point_t::sum(void)',
+            '{',
+            '    return self->x;',
+            '}',
+            ''
+        ].join('\n'));
+        const index = new SourceIndex(tempRoot, true);
+        index.scan();
+        const struct = index.resolveStruct('Point_t');
+        assert.ok(struct);
+        assert.strictEqual(index.findField(struct, 'x').baseType, 'int');
+        assert.strictEqual(index.findMethod(struct, 'sum').isDefinition, true);
+        assert.strictEqual(index.findGlobal('points').baseType, 'Point_t');
+        assert.ok(index.getMethods(struct).has('sum'));
+    } finally {
+        fs.rmSync(tempRoot, { recursive: true, force: true });
+    }
+}
+
+function testDebugProtocolHelpers() {
+    const mi = parseResults(
+        'stack=[frame={level="0",addr="0x100",func="main",args=[],file="C:\\\\proj\\\\main.scl",line="19"}],' +
+        'thread-id="1",stopped-threads="all"'
+    );
+    assert.strictEqual(mi.stack.length, 1);
+    assert.strictEqual(mi.stack[0].func, 'main');
+    assert.strictEqual(mi.stack[0].file, 'C:\\proj\\main.scl');
+    assert.strictEqual(mi['thread-id'], '1');
+    assert.strictEqual(mi['stopped-threads'], 'all');
 }
 
 function testProjectHelpers() {
@@ -341,6 +428,8 @@ async function testGrammar() {
 (async () => {
     testCompilerHelpers();
     testProjectHelpers();
+    testModelAndIndex();
+    testDebugProtocolHelpers();
     await testGrammar();
     await testAtomicHighlighting();
     await testNestedSelfHighlighting();

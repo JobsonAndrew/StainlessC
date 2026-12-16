@@ -99,7 +99,7 @@ if ($robocopyCode -ge 8) {
     throw "robocopy завершился с ошибкой (код $robocopyCode)."
 }
 
-Write-Host '[2/6] Удаление отладочной информации (.exe)'
+Write-Host '[2/6] Удаление отладочной информации (.exe и AVR-архивы)'
 $strip = Join-Path $Msys2Bin 'strip.exe'
 $exes = Get-ChildItem -LiteralPath $StageDir -Recurse -File -Filter '*.exe'
 $i = 0
@@ -111,6 +111,30 @@ foreach ($exe in $exes) {
         throw "strip завершился с ошибкой: $($exe.FullName)"
     }
 }
+
+# libgcc.a из GCC 16 собран ассемблером с DWARF5.  GDB 7.8 из Atmel Studio
+# и Microchip XC8 не понимает DWARF5 в compilation unit и отбрасывает отладку
+# всего ELF.  Отладочная информация библиотек не нужна; удаляем её, чтобы
+# отладка пользовательского кода работала с GDB 7.8.
+$avrObjcopy = Join-Path $StageDir 'bin\avr-objcopy.exe'
+$avrArchives = Get-ChildItem -LiteralPath $StageDir -Recurse -File -Filter '*.a'
+$archiveIndex = 0
+$savedPathForStrip = $env:PATH
+try {
+    # Runtime DLLs ещё не скопированы в stage (это делается на шаге 3).
+    $env:PATH = "$Msys2Bin;$env:PATH"
+    foreach ($archive in $avrArchives) {
+        $archiveIndex++
+        & $avrObjcopy '--strip-debug' $archive.FullName 2>&1 | Out-Null
+        if ($LASTEXITCODE -ne 0) {
+            throw "avr-objcopy --strip-debug завершился с ошибкой: $($archive.FullName)"
+        }
+    }
+}
+finally {
+    $env:PATH = $savedPathForStrip
+}
+Write-Host ("  Удалена отладочная информация из {0} AVR-архивов." -f $archiveIndex)
 
 Write-Host '[3/6] Runtime DLL, обёртки, документация и лицензии'
 $stageBin = Join-Path $StageDir 'bin'

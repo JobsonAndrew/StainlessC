@@ -1,6 +1,6 @@
 # Установщик SClang Toolchain
 
-`SClang-Toolchain-0.4.1-setup.exe` — установщик Windows для AVR8-тулчейна
+`SClang-Toolchain-0.5.0-setup.exe` — установщик Windows для AVR8-тулчейна
 SClang (GCC 16.2.0 + Binutils 2.47 + AVR-LibC 2.3.2), собранный Inno Setup.
 
 ## Что делает установщик
@@ -8,8 +8,11 @@ SClang (GCC 16.2.0 + Binutils 2.47 + AVR-LibC 2.3.2), собранный Inno Se
 - Устанавливает тулчейн в каталог, выбранный пользователем (по умолчанию
   `C:\sclang-toolchain`, чтобы совпадать со значением по умолчанию
   `sclang.toolchainPath` в VS Code-расширении).
-- Убирает отладочную информацию из `.exe` (`strip --strip-unneeded`) — размер
-  тулчейна уменьшается с ~2,1 ГБ до ~0,4 ГБ.
+- Убирает отладочную информацию из `.exe` (`strip --strip-unneeded`) и из
+  AVR-архивов `.a` (`avr-objcopy --strip-debug`) — размер тулчейна уменьшается
+  с ~2,1 ГБ до ~0,4 ГБ. Заодно из `libgcc.a` удаляется DWARF5, который не
+  понимает AVR-GDB 7.8 из Atmel Studio/Microchip XC8; отладочная сборка
+  пользовательского кода с `-g -gdwarf-4` при этом работает.
 - Кладёт рядом с компилятором runtime DLL MSYS2 (`msys-2.0.dll` и др.),
   поэтому отдельная установка MSYS2 для работы тулчейна не требуется.
 - Заменяет обёртки `sclang-*.cmd` на версии без привязки к `C:\msys64`.
@@ -48,8 +51,8 @@ cd C:\avrgc
 powershell -NoProfile -ExecutionPolicy Bypass -File .\installer\build-installer.ps1
 ```
 
-Результат: `installer\dist\SClang-Toolchain-0.4.1-setup.exe` и файл
-`SClang-Toolchain-0.4.1-setup.exe.sha256`.
+Результат: `installer\dist\SClang-Toolchain-0.5.0-setup.exe` и файл
+`SClang-Toolchain-0.5.0-setup.exe.sha256`.
 
 Собранный установщик и его SHA-256 уже добавлены в репозиторий
 (`installer/dist/`). При пересборке они перезаписываются.
@@ -82,7 +85,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\installer\build-installer.
 
 ## Примечания
 
-- Версия установщика — `0.4.1`, версия GCC — `16.2.0`. При изменении версии
+- Версия установщика — `0.5.0`, версия GCC — `16.2.0`. При изменении версии
   обновите `#define MyAppVersion` в `sclang-toolchain.iss`, README и
   `README.txt`.
 - Установщик требует прав администратора (запись в `C:\sclang-toolchain` по
@@ -91,7 +94,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\installer\build-installer.
 - Если тулчейн установлен не в `C:\sclang-toolchain`, укажите этот каталог в
   настройке `sclang.toolchainPath` VS Code-расширения.
 - Установщик не включает VS Code-расширение; оно ставится отдельно из
-  `sclang-0.4.1.vsix`.
+  `sclang-0.5.0.vsix`.
 - Полный исходный код GCC/SClang — в репозитории
   https://github.com/JobsonAndrew/SClang; исходники Binutils, AVR-LibC и
   MSYS2 — в соответствующих upstream-проектах.

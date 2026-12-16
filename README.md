@@ -69,15 +69,16 @@ int main(void)
 - [sclang-examples/](sclang-examples/) — примеры программ.
 - [sclang-tests/](sclang-tests/) — тесты атомарных операторов и методов.
 - [vscode-sclang/README.md](vscode-sclang/README.md) — расширение VS Code:
-  подсветка SClang, сборка одиночных файлов и многопроектная сборка по
-  `sclang.project.json`.
+  подсветка SClang, языковой сервер (LSP), сборка одиночных файлов и проектов
+  по `sclang.project.json`, отладка через AVR-GDB.
 
 ## Состав репозитория
 
 - `gcc/` — фронтенд C с SClang-расширениями, AVR-бэкенд и остальные части
   GCC 16.2.0;
 - `sclang-examples/`, `sclang-tests/` — примеры и тесты языка;
-- `vscode-sclang/` — исходники расширения VS Code (версия 0.4.1);
+- `vscode-sclang/` — исходники расширения VS Code (версия 0.5.0; LSP и
+  отладка через AVR-GDB);
 - `installer/` — скрипты сборки установщика SClang Toolchain для Windows.
 
 ## Установщик Windows
@@ -85,13 +86,18 @@ int main(void)
 В `installer/` находится проект сборки установщика (Inno Setup) для
 AVR8-тулчейна: GCC 16.2.0 + Binutils 2.47 + AVR-LibC 2.3.2. Установщик
 кладёт runtime DLL MSYS2 внутрь тулчейна, убирает отладочную информацию из
-исполняемых файлов, по желанию добавляет `bin` в `PATH`, создаёт ярлыки в
-меню «Пуск» и умеет удаляться штатным способом.
+исполняемых файлов и AVR-архивов (включая DWARF5 из `libgcc.a`, который не
+понимает старый AVR-GDB 7.8), по желанию добавляет `bin` в `PATH`, создаёт
+ярлыки в меню «Пуск» и умеет удаляться штатным способом.
 
 Готовый установщик лежит в репозитории:
-[installer/dist/SClang-Toolchain-0.4.1-setup.exe](installer/dist/SClang-Toolchain-0.4.1-setup.exe).
+[installer/dist/SClang-Toolchain-0.5.0-setup.exe](installer/dist/SClang-Toolchain-0.5.0-setup.exe).
 Рядом находится файл с SHA-256. При пересборке скрипт обновляет установщик
 в `installer/dist/`.
+
+Для отладки нужен `avr-gdb.exe` (в установщик не входит). Расширение
+автоматически находит GDB из Atmel Studio, Microchip XC8, `C:\sclang-toolchain\bin`
+или `PATH`; путь можно задать в `sclang.gdbPath`.
 
 Подробности и команды сборки — в
 [installer/README.md](installer/README.md).

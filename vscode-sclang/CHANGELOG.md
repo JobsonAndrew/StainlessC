@@ -1,5 +1,20 @@
 # Change Log
 
+## 0.5.0
+
+- Add the bundled SClang language server (LSP): diagnostics via real
+  `avr-gcc -fsyntax-only`, completion for struct fields/methods and globals,
+  hover, go-to-definition, document symbols, and workspace symbols.
+- Add the **SClang: Build Debug File** command with `-O0 -g -gdwarf-4` for
+  single-file and manifest-based projects (`<name>-debug.elf`).
+- Add AVR-GDB debugging via DAP: launch configuration type `sclang`,
+  simulator and remote targets, breakpoints, stepping, stack frames, locals,
+  and expression evaluation. The debug adapter is bundled with the extension.
+- Add the `sclang.gdbPath` setting and automatic AVR-GDB detection (Atmel
+  Studio, Microchip XC8, `C:\sclang-toolchain\bin`, `PATH`).
+- Bundle the extension and the language/debug servers with esbuild; the VSIX
+  no longer ships runtime `node_modules`.
+
 ## 0.4.1
 
 - Highlight `@critical` even when the opening `{` is on the next line

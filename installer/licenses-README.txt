@@ -1,4 +1,4 @@
-﻿Лицензии компонентов SClang Toolchain
+Лицензии компонентов SClang Toolchain
 =====================================
 
 GNU Compiler Collection (GCC) 16.2.0
@@ -16,6 +16,10 @@ AVR-LibC 2.3.2
   Лицензия: BSD-подобная лицензия AVR-LibC (см. документацию AVR-LibC в
   каталоге share/doc).
   Исходники: https://www.nongnu.org/avr-libc/
+
+AVRDUDE 8.3
+  Лицензия: GNU GPLv2 (GPL-2.0.txt).
+  Исходники: https://github.com/avrdudes/avrdude
 
 MSYS2 runtime (msys-2.0.dll) и библиотеки GMP, MPFR, MPC, ISL
   msys-2.0.dll распространяется по лицензии GNU GPLv2+ с исключениями

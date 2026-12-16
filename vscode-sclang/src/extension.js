@@ -6,6 +6,7 @@ const path = require('path');
 const compiler = require('./compiler');
 const project = require('./project');
 const MCUS = require('./mcus');
+const avrdude = require('./avrdude');
 const { LanguageClient, TransportKind } = require('vscode-languageclient/node');
 
 const PREFERRED_MCUS = [
@@ -23,13 +24,21 @@ const PREFERRED_MCUS = [
 let outputChannel;
 let diagnosticsCollection;
 let mcuStatusBar;
+let flashStatusBar;
 let buildStatusBar;
 let projectStatusBar;
 let isBuilding = false;
+let isFlashing = false;
 let languageClient;
 
 function getConfiguration(uri) {
     return vscode.workspace.getConfiguration('sclang', uri);
+}
+
+function settingsTarget(uri) {
+    return vscode.workspace.workspaceFolders && vscode.workspace.workspaceFolders.length > 0
+        ? vscode.ConfigurationTarget.Workspace
+        : vscode.ConfigurationTarget.Global;
 }
 
 function resolveSourceUri(argument) {
@@ -140,7 +149,7 @@ function applyDiagnostics(result, sourceDir) {
 }
 
 function updateStatusBars() {
-    if (!mcuStatusBar || !buildStatusBar) {
+    if (!mcuStatusBar || !buildStatusBar || !flashStatusBar) {
         return;
     }
 
@@ -161,8 +170,16 @@ function updateStatusBars() {
         buildStatusBar.tooltip = 'SClang: build active file (Ctrl+Alt+B)';
         buildStatusBar.command = 'sclang.buildActive';
         buildStatusBar.show();
+        const programmer = String(config.get('programmer') || '').trim();
+        flashStatusBar.text = '$(zap) Flash';
+        flashStatusBar.tooltip = programmer
+            ? `SClang: build and flash (programmer: ${programmer})`
+            : 'SClang: build and flash';
+        flashStatusBar.command = 'sclang.flash';
+        flashStatusBar.show();
     } else {
         buildStatusBar.hide();
+        flashStatusBar.hide();
     }
 
     const projectFile = activeUri
@@ -198,6 +215,10 @@ async function buildActive(argument, options) {
         vscode.window.showInformationMessage('SClang: a build is already running.');
         return;
     }
+    if (isFlashing) {
+        vscode.window.showInformationMessage('SClang: flashing is already running.');
+        return;
+    }
 
     const sourceUri = resolveSourceUri(argument);
     if (!sourceUri || !isBuildable(sourceUri)) {
@@ -218,7 +239,11 @@ async function buildActive(argument, options) {
         ...(config.get('extraCompilerFlags') || []),
         ...(debug ? ['-g', '-gdwarf-4'] : [])
     ];
-    const generateHex = debug ? false : config.get('generateHex') !== false;
+    const generateHex = debug
+        ? false
+        : (options && options.forceHex
+            ? true
+            : config.get('generateHex') !== false);
     const workspaceFolder = vscode.workspace.getWorkspaceFolder(sourceUri);
     const workspaceRoot = workspaceFolder ? workspaceFolder.uri.fsPath : undefined;
 
@@ -406,10 +431,331 @@ async function buildDebug(argument) {
     }
 }
 
+function resolveFlashTarget(uri) {
+    if (!uri || uri.scheme !== 'file') {
+        return undefined;
+    }
+    const config = getConfiguration(uri);
+    try {
+        const projectOutputs = projectOutputsForUri(uri);
+        if (projectOutputs) {
+            return {
+                kind: 'project',
+                uri,
+                hexPath: projectOutputs.hexPath,
+                mcu: projectOutputs.manifest.mcu || config.get('mcu') || 'atmega328pb'
+            };
+        }
+    } catch (error) {
+        return undefined;
+    }
+    const workspaceFolder = vscode.workspace.getWorkspaceFolder(uri);
+    const outputs = compiler.getOutputPaths(
+        uri.fsPath,
+        config.get('outputDirectory'),
+        workspaceFolder ? workspaceFolder.uri.fsPath : undefined
+    );
+    return {
+        kind: 'file',
+        uri,
+        hexPath: outputs.hexPath,
+        mcu: config.get('mcu') || 'atmega328pb'
+    };
+}
+
+async function promptProgrammerPort(uri) {
+    const config = getConfiguration(uri);
+    const current = String(config.get('programmerPort') || '').trim();
+    const value = await vscode.window.showInputBox({
+        prompt: 'Serial port for the AVRDUDE programmer (for example COM3)',
+        value: current,
+        placeHolder: 'COM3',
+        validateInput: input => input.trim() ? undefined : 'Enter a serial port'
+    });
+    if (value === undefined) {
+        return undefined;
+    }
+    const port = value.trim();
+    if (!port) {
+        return undefined;
+    }
+    await config.update('programmerPort', port, settingsTarget(uri));
+    return port;
+}
+
+async function pickProgrammer(uri) {
+    const config = getConfiguration(uri);
+    const current = String(config.get('programmer') || '').trim();
+    const picks = avrdude.PROGRAMMERS.map(programmer => ({
+        label: programmer.value,
+        description: programmer.description + (programmer.value === current ? ' (current)' : ''),
+        value: programmer.value,
+        serial: programmer.serial
+    }));
+    if (current && !avrdude.PROGRAMMERS.some(programmer => programmer.value === current)) {
+        picks.unshift({
+            label: current,
+            description: 'Custom programmer (current)',
+            value: current,
+            serial: avrdude.SERIAL_PROGRAMMERS.has(current)
+        });
+    }
+    picks.push({
+        label: 'Custom...',
+        description: 'Enter another AVRDUDE programmer id',
+        value: '__custom__',
+        serial: undefined
+    });
+    const selection = await vscode.window.showQuickPick(picks, {
+        placeHolder: current
+            ? `Select AVRDUDE programmer (current: ${current})`
+            : 'Select AVRDUDE programmer',
+        matchOnDescription: true
+    });
+    if (!selection) {
+        return undefined;
+    }
+    let programmer = selection.value;
+    let serial = selection.serial;
+    if (programmer === '__custom__') {
+        const input = await vscode.window.showInputBox({
+            prompt: 'AVRDUDE programmer id (-c)',
+            placeHolder: 'usbasp, arduino, avrispmkII, ...'
+        });
+        if (input === undefined) {
+            return undefined;
+        }
+        programmer = input.trim();
+        if (!programmer) {
+            return undefined;
+        }
+        serial = avrdude.SERIAL_PROGRAMMERS.has(programmer);
+    }
+
+    const target = settingsTarget(uri);
+    await config.update('programmer', programmer, target);
+    let port;
+    if (serial === false) {
+        await config.update('programmerPort', '', target);
+        port = '';
+    } else if (serial === true) {
+        port = String(config.get('programmerPort') || '').trim();
+        if (!port) {
+            port = await promptProgrammerPort(uri);
+            if (port === undefined) {
+                return undefined;
+            }
+        }
+    } else {
+        port = String(config.get('programmerPort') || '').trim();
+    }
+    return { programmer, port };
+}
+
+async function ensureFlashSettings(uri) {
+    const config = getConfiguration(uri);
+    let programmer = String(config.get('programmer') || '').trim();
+    let port = String(config.get('programmerPort') || '').trim();
+    if (!programmer) {
+        const picked = await pickProgrammer(uri);
+        if (!picked) {
+            return undefined;
+        }
+        programmer = picked.programmer;
+        port = picked.port || '';
+    } else if (avrdude.SERIAL_PROGRAMMERS.has(programmer) && !port) {
+        port = await promptProgrammerPort(uri);
+        if (port === undefined) {
+            return undefined;
+        }
+    }
+    return { programmer, port };
+}
+
+async function selectProgrammer(argument) {
+    const sourceUri = resolveSourceUri(argument);
+    const picked = await pickProgrammer(sourceUri);
+    if (picked) {
+        vscode.window.showInformationMessage(
+            `SClang: programmer set to ${picked.programmer}` +
+            (picked.port ? ` (port ${picked.port})` : '') + '.'
+        );
+    }
+}
+
+async function flashTarget(target) {
+    if (isBuilding) {
+        vscode.window.showInformationMessage('SClang: a build is already running.');
+        return;
+    }
+    if (isFlashing) {
+        vscode.window.showInformationMessage('SClang: flashing is already running.');
+        return;
+    }
+    isFlashing = true;
+    try {
+        const flashSettings = await ensureFlashSettings(target.uri);
+        if (!flashSettings) {
+            return;
+        }
+        const config = getConfiguration(target.uri);
+        const avrdudePath = avrdude.findAvrdudePath(
+            String(config.get('avrdudePath') || '').trim(),
+            String(config.get('toolchainPath') || '').trim(),
+            process.env
+        );
+        if (!avrdudePath || !fs.existsSync(avrdudePath)) {
+            const action = await vscode.window.showErrorMessage(
+                'SClang: avrdude not found. Install the SClang toolchain 0.6.0+ or set sclang.avrdudePath.',
+                'Open Settings'
+            );
+            if (action === 'Open Settings') {
+                await vscode.commands.executeCommand(
+                    'workbench.action.openSettings',
+                    'sclang.avrdudePath'
+                );
+            }
+            return;
+        }
+        const partOverride = String(config.get('avrdudePart') || '').trim();
+        const part = partOverride || avrdude.avrdudePartForMcu(target.mcu);
+        if (!part) {
+            vscode.window.showErrorMessage('SClang: cannot determine AVRDUDE part from sclang.mcu.');
+            return;
+        }
+        if (!fs.existsSync(target.hexPath)) {
+            vscode.window.showErrorMessage(
+                `SClang: HEX not found: ${target.hexPath}. Build the file or project first.`
+            );
+            return;
+        }
+        let args;
+        try {
+            args = avrdude.buildAvrdudeArguments({
+                avrdudePath,
+                programmer: flashSettings.programmer,
+                port: flashSettings.port,
+                baudRate: String(config.get('baudRate') || '').trim(),
+                mcu: target.mcu,
+                part: partOverride,
+                hexPath: target.hexPath,
+                extraArgs: config.get('avrdudeExtraArgs') || []
+            });
+        } catch (error) {
+            vscode.window.showErrorMessage(`SClang: ${error.message}`);
+            return;
+        }
+        const environment = compiler.buildEnvironment(
+            String(config.get('toolchainPath') || '').trim(),
+            String(config.get('msys2BinPath') || '').trim()
+        );
+        outputChannel.appendLine(`[SClang Flash] ${formatCommand(avrdudePath, args)}`);
+        const result = await compiler.runProcess(
+            avrdudePath,
+            args,
+            { cwd: path.dirname(target.hexPath), env: environment }
+        );
+        logProcessOutput(result);
+        if (result.spawnError) {
+            vscode.window.showErrorMessage(
+                `SClang: cannot start ${avrdudePath}: ${result.spawnError.message}`
+            );
+            return;
+        }
+        if (result.code !== 0) {
+            outputChannel.show(true);
+            vscode.window.showErrorMessage(
+                'SClang: flash failed. See the SClang output channel.'
+            );
+            return;
+        }
+        vscode.window.showInformationMessage(
+            `SClang: flash complete (${part} via ${flashSettings.programmer}).`
+        );
+    } finally {
+        isFlashing = false;
+    }
+}
+
+async function buildAndFlash(argument) {
+    if (isBuilding) {
+        vscode.window.showInformationMessage('SClang: a build is already running.');
+        return;
+    }
+    if (isFlashing) {
+        vscode.window.showInformationMessage('SClang: flashing is already running.');
+        return;
+    }
+    const sourceUri = resolveSourceUri(argument);
+    if (!sourceUri || !isBuildable(sourceUri)) {
+        vscode.window.showErrorMessage(
+            'SClang: open a .c, .scl or .sclang source file first.'
+        );
+        return;
+    }
+    const target = resolveFlashTarget(sourceUri);
+    if (!target) {
+        vscode.window.showErrorMessage('SClang: cannot resolve the HEX target.');
+        return;
+    }
+    const previousMtime = fs.existsSync(target.hexPath)
+        ? fs.statSync(target.hexPath).mtimeMs
+        : 0;
+    if (target.kind === 'project') {
+        await buildProject(sourceUri, { forceHex: true });
+    } else {
+        await buildActive(sourceUri, { forceHex: true });
+    }
+    const currentMtime = fs.existsSync(target.hexPath)
+        ? fs.statSync(target.hexPath).mtimeMs
+        : 0;
+    if (!currentMtime || currentMtime <= previousMtime) {
+        vscode.window.showErrorMessage(
+            'SClang: build did not produce a fresh HEX; flashing cancelled.'
+        );
+        return;
+    }
+    await flashTarget(target);
+}
+
+async function flashHex(argument) {
+    if (isBuilding) {
+        vscode.window.showInformationMessage('SClang: a build is already running.');
+        return;
+    }
+    if (isFlashing) {
+        vscode.window.showInformationMessage('SClang: flashing is already running.');
+        return;
+    }
+    const sourceUri = resolveSourceUri(argument);
+    if (!sourceUri || !isBuildable(sourceUri)) {
+        vscode.window.showErrorMessage(
+            'SClang: open a .c, .scl or .sclang source file first.'
+        );
+        return;
+    }
+    const target = resolveFlashTarget(sourceUri);
+    if (!target) {
+        vscode.window.showErrorMessage('SClang: cannot resolve the HEX target.');
+        return;
+    }
+    if (!fs.existsSync(target.hexPath)) {
+        vscode.window.showErrorMessage(
+            `SClang: HEX not found: ${target.hexPath}. Run Build first.`
+        );
+        return;
+    }
+    await flashTarget(target);
+}
+
 async function buildProject(argument, options) {
     const debug = Boolean(options && options.debug);
     if (isBuilding) {
         vscode.window.showInformationMessage('SClang: a build is already running.');
+        return;
+    }
+    if (isFlashing) {
+        vscode.window.showInformationMessage('SClang: flashing is already running.');
         return;
     }
 
@@ -476,9 +822,11 @@ async function buildProject(argument, options) {
     ];
     const generateHex = debug
         ? false
-        : (manifest.generateHex !== undefined
-            ? manifest.generateHex
-            : projectConfig.get('generateHex') !== false);
+        : (options && options.forceHex
+            ? true
+            : (manifest.generateHex !== undefined
+                ? manifest.generateHex
+                : projectConfig.get('generateHex') !== false));
 
     if (!toolchainPath) {
         await reportMissingTool('(toolchain path is empty)', 'sclang.toolchainPath');
@@ -824,34 +1172,51 @@ function startLanguageServer(context) {
     });
 }
 
+function projectOutputsForUri(uri) {
+    if (!uri || uri.scheme !== 'file') {
+        return undefined;
+    }
+    const manifestPath = findProjectForUri(uri);
+    if (!manifestPath) {
+        return undefined;
+    }
+    const manifest = project.loadManifest(manifestPath);
+    const config = getConfiguration(uri);
+    const workspaceFolder = vscode.workspace.getWorkspaceFolder(uri);
+    const outDir = compiler.resolveOutputDirectory(
+        manifest.outputDirectory !== undefined
+            ? manifest.outputDirectory
+            : config.get('outputDirectory'),
+        manifest.directory,
+        workspaceFolder ? workspaceFolder.uri.fsPath : undefined
+    );
+    return {
+        manifestPath,
+        manifest,
+        outDir,
+        elfPath: path.join(outDir, `${manifest.outputName}.elf`),
+        hexPath: path.join(outDir, `${manifest.outputName}.hex`)
+    };
+}
+
 function debugProgramForUri(uri) {
     if (!uri || uri.scheme !== 'file') {
         return undefined;
     }
-    const filePath = uri.fsPath;
+    try {
+        const projectOutputs = projectOutputsForUri(uri);
+        if (projectOutputs) {
+            return projectOutputs.elfPath.replace(/\.elf$/i, '-debug.elf');
+        }
+    } catch (error) {
+        // Fall through to single-file path.
+    }
     const config = getConfiguration(uri);
     const workspaceFolder = vscode.workspace.getWorkspaceFolder(uri);
-    const workspaceRoot = workspaceFolder ? workspaceFolder.uri.fsPath : undefined;
-    const manifestPath = findProjectForUri(uri);
-    if (manifestPath) {
-        try {
-            const manifest = project.loadManifest(manifestPath);
-            const outDir = compiler.resolveOutputDirectory(
-                manifest.outputDirectory !== undefined
-                    ? manifest.outputDirectory
-                    : config.get('outputDirectory'),
-                manifest.directory,
-                workspaceRoot
-            );
-            return path.join(outDir, `${manifest.outputName}-debug.elf`);
-        } catch (error) {
-            // Fall through to single-file path.
-        }
-    }
     const outputs = compiler.getOutputPaths(
-        filePath,
+        uri.fsPath,
         config.get('outputDirectory'),
-        workspaceRoot
+        workspaceFolder ? workspaceFolder.uri.fsPath : undefined
     );
     return outputs.elfPath.replace(/\.elf$/i, '-debug.elf');
 }
@@ -938,6 +1303,13 @@ function activate(context) {
         vscode.StatusBarAlignment.Right,
         100
     );
+    flashStatusBar = vscode.window.createStatusBarItem(
+        vscode.StatusBarAlignment.Right,
+        99
+    );
+    flashStatusBar.text = '$(zap) Flash';
+    flashStatusBar.tooltip = 'SClang: build and flash';
+    flashStatusBar.command = 'sclang.flash';
     buildStatusBar = vscode.window.createStatusBarItem(
         vscode.StatusBarAlignment.Right,
         101
@@ -954,11 +1326,15 @@ function activate(context) {
         outputChannel,
         diagnosticsCollection,
         mcuStatusBar,
+        flashStatusBar,
         buildStatusBar,
         projectStatusBar,
         vscode.commands.registerCommand('sclang.buildActive', buildActive),
         vscode.commands.registerCommand('sclang.buildDebug', buildDebug),
         vscode.commands.registerCommand('sclang.buildProject', buildProject),
+        vscode.commands.registerCommand('sclang.flash', buildAndFlash),
+        vscode.commands.registerCommand('sclang.flashHex', flashHex),
+        vscode.commands.registerCommand('sclang.selectProgrammer', selectProgrammer),
         vscode.debug.registerDebugConfigurationProvider(
             'sclang',
             new SclangDebugConfigurationProvider()

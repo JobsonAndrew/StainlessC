@@ -1,8 +1,8 @@
 {
   "name": "sclang",
   "displayName": "SClang",
-  "description": "SClang (StainlessClang) language support for VS Code: syntax highlighting, LSP, one-click AVR builds, project builds and AVR-GDB debugging.",
-  "version": "0.5.0",
+  "description": "SClang (StainlessClang) language support for VS Code: syntax highlighting, LSP, one-click AVR builds, project builds, AVRDUDE flashing and AVR-GDB debugging.",
+  "version": "0.6.0",
   "publisher": "sclang",
   "license": "MIT",
   "repository": {
@@ -30,7 +30,9 @@
     "avr-gcc",
     "LSP",
     "debugger",
-    "avr-gdb"
+    "avr-gdb",
+    "avrdude",
+    "flash"
   ],
   "main": "./out/extension.js",
   "activationEvents": [
@@ -40,6 +42,9 @@
     "onCommand:sclang.buildActive",
     "onCommand:sclang.buildDebug",
     "onCommand:sclang.buildProject",
+    "onCommand:sclang.flash",
+    "onCommand:sclang.flashHex",
+    "onCommand:sclang.selectProgrammer",
     "onCommand:sclang.selectMcu",
     "onCommand:sclang.clean",
     "onDebug",
@@ -97,6 +102,22 @@
         "icon": "$(rocket)"
       },
       {
+        "command": "sclang.flash",
+        "title": "Build and Flash",
+        "category": "SClang",
+        "icon": "$(zap)"
+      },
+      {
+        "command": "sclang.flashHex",
+        "title": "Flash HEX",
+        "category": "SClang"
+      },
+      {
+        "command": "sclang.selectProgrammer",
+        "title": "Select Programmer",
+        "category": "SClang"
+      },
+      {
         "command": "sclang.selectMcu",
         "title": "Select MCU",
         "category": "SClang"
@@ -119,6 +140,11 @@
           "command": "sclang.buildProject",
           "when": "sclang.projectAvailable",
           "group": "navigation@2"
+        },
+        {
+          "command": "sclang.flash",
+          "when": "resourceLangId == sclang",
+          "group": "navigation@3"
         }
       ],
       "editor/context": [
@@ -126,6 +152,11 @@
           "command": "sclang.buildActive",
           "when": "resourceLangId == sclang || resourceLangId == c",
           "group": "sclang@1"
+        },
+        {
+          "command": "sclang.flash",
+          "when": "resourceLangId == sclang || resourceLangId == c",
+          "group": "sclang@2"
         }
       ],
       "explorer/context": [
@@ -133,6 +164,11 @@
           "command": "sclang.buildActive",
           "when": "resourceLangId == sclang || resourceLangId == c",
           "group": "sclang@1"
+        },
+        {
+          "command": "sclang.flash",
+          "when": "resourceLangId == sclang || resourceLangId == c",
+          "group": "sclang@2"
         }
       ]
     },
@@ -269,6 +305,45 @@
           "default": "sclang.project.json",
           "scope": "resource",
           "description": "Name of the multi-file project manifest. The extension searches for it upwards from the current file or workspace folder."
+        },
+        "sclang.programmer": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "description": "AVRDUDE programmer (-c), for example usbasp or arduino. Leave empty to choose it on the first flash."
+        },
+        "sclang.programmerPort": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "description": "Serial port for the AVRDUDE programmer, for example COM3. Leave empty for USB programmers."
+        },
+        "sclang.baudRate": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "description": "Optional baud rate (-b) for serial programmers. Empty means the AVRDUDE default."
+        },
+        "sclang.avrdudePath": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "description": "Path to avrdude.exe. Leave empty to use the toolchain bin directory or PATH."
+        },
+        "sclang.avrdudePart": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "description": "Optional AVRDUDE part (-p) override. If empty, it is derived from sclang.mcu (for example atmega328pb -> m328pb)."
+        },
+        "sclang.avrdudeExtraArgs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "scope": "resource",
+          "description": "Additional arguments passed to AVRDUDE before -U, for example -B 8."
         },
         "sclang.gdbPath": {
           "type": "string",

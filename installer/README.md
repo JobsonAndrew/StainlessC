@@ -1,7 +1,8 @@
 # Установщик SClang Toolchain
 
-`SClang-Toolchain-0.5.0-setup.exe` — установщик Windows для AVR8-тулчейна
-SClang (GCC 16.2.0 + Binutils 2.47 + AVR-LibC 2.3.2), собранный Inno Setup.
+`SClang-Toolchain-0.6.0-setup.exe` — установщик Windows для AVR8-тулчейна
+SClang (GCC 16.2.0 + Binutils 2.47 + AVR-LibC 2.3.2 + AVRDUDE 8.3), собранный
+Inno Setup.
 
 ## Что делает установщик
 
@@ -16,6 +17,8 @@ SClang (GCC 16.2.0 + Binutils 2.47 + AVR-LibC 2.3.2), собранный Inno Se
 - Кладёт рядом с компилятором runtime DLL MSYS2 (`msys-2.0.dll` и др.),
   поэтому отдельная установка MSYS2 для работы тулчейна не требуется.
 - Заменяет обёртки `sclang-*.cmd` на версии без привязки к `C:\msys64`.
+- Добавляет AVRDUDE 8.3 (`bin\avrdude.exe` и `bin\avrdude.conf`) и обёртку
+  `sclang-avrdude.cmd`.
 - Добавляет `README.txt`, `docs/`, `examples/`, `licenses/` и `sclang-env.cmd`.
 - По умолчанию (задача «Добавить каталог bin тулчейна в системный PATH»)
   добавляет `<установка>\bin` в **начало** системного `PATH` (чтобы runtime DLL
@@ -45,7 +48,9 @@ SClang (GCC 16.2.0 + Binutils 2.47 + AVR-LibC 2.3.2), собранный Inno Se
   `msys-isl-23.dll`, `msys-mpc-3.dll`, `msys-mpfr-6.dll`);
 - Inno Setup 6+ (`ISCC.exe`; установленный Inno Setup ищется автоматически
   в `%LOCALAPPDATA%\Programs\Inno Setup 6` и `Program Files`);
-- PowerShell 5.1+ (скрипт совместим с Windows PowerShell).
+- PowerShell 5.1+ (скрипт совместим с Windows PowerShell);
+- архив AVRDUDE 8.3 `avrdude-v8.3-windows-x64.zip` — скрипт скачивает его в
+  `installer\cache` (или можно указать готовый файл через `-AvrdudeZip`).
 
 ## Сборка
 
@@ -60,8 +65,8 @@ cd C:\avrgc
 powershell -NoProfile -ExecutionPolicy Bypass -File .\installer\build-installer.ps1
 ```
 
-Результат: `installer\dist\SClang-Toolchain-0.5.0-setup.exe` и файл
-`SClang-Toolchain-0.5.0-setup.exe.sha256`.
+Результат: `installer\dist\SClang-Toolchain-0.6.0-setup.exe` и файл
+`SClang-Toolchain-0.6.0-setup.exe.sha256`.
 
 Собранный установщик и его SHA-256 уже добавлены в репозиторий
 (`installer/dist/`). При пересборке они перезаписываются.
@@ -76,13 +81,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\installer\build-installer.
 | `-OutputDir <path>` | Каталог результата (по умолчанию `installer\dist`). |
 | `-Iscc <path>` | Путь к `ISCC.exe`. |
 | `-Vsix <path>` | VSIX расширения VS Code, встраиваемый в установщик (по умолчанию — самый свежий `vscode-sclang\sclang-*.vsix`). |
+| `-AvrdudeZip <path>` | Официальный архив `avrdude-v8.3-windows-x64.zip` (по умолчанию скачивается в `installer\cache`). |
 | `-KeepStage` | Не удалять staging-каталог после сборки. |
 | `-SkipSelfTest` | Пропустить проверочную сборку примеров. |
 
 Во время сборки выполняется self-test: staging-тулчейн собирает
 `examples\led_counter.scl` и `examples\atomic.scl` при `PATH`, в котором нет
-`C:\msys64\usr\bin`. Это проверяет переносимость, наличие runtime DLL и
-обёрток.
+`C:\msys64\usr\bin`, а затем проверяет `avrdude -c dryrun` на полученном HEX.
+Это проверяет переносимость, наличие runtime DLL, обёрток и AVRDUDE.
 
 ## Файлы
 
@@ -90,13 +96,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\installer\build-installer.
   деинсталляция, опциональная установка расширения VS Code, русский/английский
   интерфейс).
 - `build-installer.ps1` — staging, strip, упаковка, self-test, вызов ISCC.
-- `wrappers/` — шаблоны `sclang-*.cmd` и `sclang-env.cmd` без MSYS2.
+- `wrappers/` — шаблоны `sclang-*.cmd` (включая `sclang-avrdude.cmd`) и
+  `sclang-env.cmd` без MSYS2.
 - `toolchain-README.txt` — README, который попадёт в установленный тулчейн.
 - `licenses-README.txt` — пояснение по лицензиям компонентов.
 
 ## Примечания
 
-- Версия установщика — `0.5.0`, версия GCC — `16.2.0`. При изменении версии
+- Версия установщика — `0.6.0`, версия GCC — `16.2.0`. При изменении версии
   обновите `#define MyAppVersion` в `sclang-toolchain.iss`, README и
   `README.txt`.
 - Установщик требует прав администратора (запись в `C:\sclang-toolchain` по

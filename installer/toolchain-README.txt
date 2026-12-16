@@ -1,12 +1,13 @@
 SClang AVR8 toolchain
 =====================
 
-Версия: 0.5.0 (GCC 16.2.0 + SClang)
+Версия: 0.6.0 (GCC 16.2.0 + SClang + AVRDUDE 8.3)
 
 Состав:
   - GCC 16.2.0 (C frontend SClang, target avr)
   - GNU Binutils 2.47 (avr-as, avr-ld, avr-objcopy, avr-size, ...)
   - AVR-LibC 2.3.2 (заголовки и библиотеки для AVR8)
+  - AVRDUDE 8.3 (avrdude.exe и avrdude.conf, прошивка AVR-контроллеров)
   - runtime DLL MSYS2 (msys-2.0.dll, msys-gmp-10.dll, msys-mpfr-6.dll,
     msys-mpc-3.dll, msys-isl-23.dll, msys-gcc_s-seh-1.dll).
     Отдельная установка MSYS2 не требуется.
@@ -69,6 +70,27 @@ self->value). Прежнее имя this больше не поддержива�
 распознаёт их как C. Пример на SClang: examples\led_counter.scl.
 Пример атомарных операторов: examples\atomic.scl.
 Пример с таймером и атомарным счётчиком: examples\timer_ticks.scl.
+
+Прошивка AVRDUDE
+----------------
+
+В каталоге bin находится avrdude.exe с конфигурацией avrdude.conf. Пример
+прошивки HEX через USBasp:
+
+  avrdude -p m328pb -c usbasp -U flash:w:app.hex:i
+
+Через обёртку:
+
+  sclang-avrdude -p m328pb -c usbasp -U flash:w:app.hex:i
+
+Для Arduino/STK500-загрузчика укажите последовательный порт и скорость
+(пример для COM3):
+
+  avrdude -p m328pb -c arduino -P COM3 -b 115200 -U flash:w:app.hex:i
+
+Расширение SClang для VS Code умеет собирать HEX и прошивать контроллер
+через AVRDUDE (команды Build and Flash / Flash HEX); программатор и порт
+задаются в настройках расширения или выбираются при первом запуске.
 
 Отладка
 -------

@@ -5,8 +5,8 @@
 .DESCRIPTION
     1. Копирует тулчейн во временный stage-каталог.
     2. Убирает отладочную информацию из .exe (strip --strip-unneeded) и AVR-архивов.
-    3. Добавляет runtime DLL MSYS2, обёртки sclang-*.cmd, README, лицензии, docs
-       и VSIX расширения VS Code (по умолчанию последний sclang-*.vsix из vscode-sclang).
+    3. Добавляет runtime DLL MSYS2, обёртки sclang-*.cmd, README, лицензии, docs,
+       AVRDUDE 8.3 и VSIX расширения VS Code (по умолчанию последний sclang-*.vsix).
     4. Проверяет, что stage-тулчейн собирает примеры без C:\msys64 в PATH.
     5. Компилирует Inno Setup установщик.
 
@@ -25,6 +25,7 @@ param(
     [string]$OutputDir = '',
     [string]$Iscc = '',
     [string]$Vsix = '',
+    [string]$AvrdudeZip = '',
     [switch]$KeepStage,
     [switch]$SkipSelfTest
 )
@@ -65,6 +66,27 @@ if (-not $Vsix -or -not (Test-Path -LiteralPath $Vsix)) {
 }
 $Vsix = [System.IO.Path]::GetFullPath($Vsix)
 Write-Host ("VSIX расширения: {0}" -f $Vsix)
+
+$AvrdudeVersion = '8.3'
+$AvrdudeArchiveName = "avrdude-v$AvrdudeVersion-windows-x64.zip"
+$AvrdudeUrl = "https://github.com/avrdudes/avrdude/releases/download/v$AvrdudeVersion/$AvrdudeArchiveName"
+$AvrdudeSha256 = '8630C7D8BB9682A1685AAA9AD42550AE1131C9D13528F0D20975368BA615E9B0'
+if (-not $AvrdudeZip) {
+    $avrdudeCache = Join-Path $PSScriptRoot 'cache'
+    New-Item -ItemType Directory -Force -Path $avrdudeCache | Out-Null
+    $AvrdudeZip = Join-Path $avrdudeCache $AvrdudeArchiveName
+    if (-not (Test-Path -LiteralPath $AvrdudeZip)) {
+        Write-Host ("Скачивание AVRDUDE {0}: {1}" -f $AvrdudeVersion, $AvrdudeUrl)
+        Invoke-WebRequest -Uri $AvrdudeUrl -OutFile $AvrdudeZip -UseBasicParsing
+    }
+}
+$AvrdudeZip = [System.IO.Path]::GetFullPath($AvrdudeZip)
+Assert-Path $AvrdudeZip 'AVRDUDE Windows archive'
+$avrdudeHash = (Get-FileHash -LiteralPath $AvrdudeZip -Algorithm SHA256).Hash
+if ($avrdudeHash -ne $AvrdudeSha256) {
+    throw ("SHA-256 архива AVRDUDE не совпадает. Ожидался {0}, получен {1}. Удалите кэш или укажите официальный -AvrdudeZip." -f $AvrdudeSha256, $avrdudeHash)
+}
+Write-Host ("AVRDUDE архив: {0}" -f $AvrdudeZip)
 
 if ($StageDir -eq $Toolchain) {
     throw 'StageDir не должен совпадать с каталогом исходного тулчейна.'
@@ -160,6 +182,21 @@ foreach ($dll in $RuntimeDlls) {
     Copy-Item -LiteralPath (Join-Path $Msys2Bin $dll) -Destination (Join-Path $stageBin $dll) -Force
 }
 
+$avrdudeDir = Join-Path $env:TEMP ('sclang-avrdude-' + [guid]::NewGuid().ToString('N'))
+try {
+    Expand-Archive -LiteralPath $AvrdudeZip -DestinationPath $avrdudeDir -Force
+    $avrdudeExe = Join-Path $avrdudeDir 'avrdude.exe'
+    $avrdudeConf = Join-Path $avrdudeDir 'avrdude.conf'
+    Assert-Path $avrdudeExe 'avrdude.exe'
+    Assert-Path $avrdudeConf 'avrdude.conf'
+    Copy-Item -LiteralPath $avrdudeExe -Destination (Join-Path $stageBin 'avrdude.exe') -Force
+    Copy-Item -LiteralPath $avrdudeConf -Destination (Join-Path $stageBin 'avrdude.conf') -Force
+}
+finally {
+    Remove-Item -LiteralPath $avrdudeDir -Recurse -Force -ErrorAction SilentlyContinue
+}
+Write-Host ("  AVRDUDE {0}: bin\avrdude.exe + bin\avrdude.conf" -f $AvrdudeVersion)
+
 $wrappersDir = Join-Path $PSScriptRoot 'wrappers'
 foreach ($wrapper in Get-ChildItem -LiteralPath $wrappersDir -File -Filter '*.cmd') {
     $destination = if ($wrapper.Name -eq 'sclang-env.cmd') {
@@ -230,6 +267,17 @@ if (-not $SkipSelfTest) {
         & (Join-Path $stageBin 'avr-objcopy.exe') '-O' 'ihex' (Join-Path $testDir 'led_counter.elf') (Join-Path $testDir 'led_counter.hex')
         if ($LASTEXITCODE -ne 0) { throw 'Self-test: avr-objcopy.exe не создал HEX.' }
 
+        # AVRDUDE dryrun проверяет exe, avrdude.conf, m328pb и U flash:w:<hex>:i.
+        # AVRDUDE пишет прогресс в stderr; при ErrorActionPreference=Stop
+        # PowerShell 5.1 считает такие строки ошибками, поэтому временно
+        # переключаем режим и объединяем потоки.
+        $savedErrorAction = $ErrorActionPreference
+        $ErrorActionPreference = 'Continue'
+        & (Join-Path $stageBin 'avrdude.exe') '-p' 'm328pb' '-c' 'dryrun' '-U' ("flash:w:{0}:i" -f (Join-Path $testDir 'led_counter.hex')) 2>&1 | Out-Null
+        $avrdudeExitCode = $LASTEXITCODE
+        $ErrorActionPreference = $savedErrorAction
+        if ($avrdudeExitCode -ne 0) { throw 'Self-test: avrdude.exe dryrun не прошёл.' }
+
         # Вызов через обёртку при PATH без stage\bin: обёртка сама добавляет свой bin.
         $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
         $wrapper = Join-Path $stageBin 'sclang-gcc.cmd'
@@ -238,7 +286,7 @@ if (-not $SkipSelfTest) {
 
         Assert-Path (Join-Path $testDir 'led_counter.hex') 'led_counter.hex'
         Assert-Path (Join-Path $testDir 'atomic.elf') 'atomic.elf'
-        Write-Host '  Self-test пройден: direct avr-gcc.exe и wrapper sclang-gcc.cmd работают без MSYS2 в PATH.'
+        Write-Host '  Self-test пройден: avr-gcc.exe, wrapper sclang-gcc.cmd и avrdude dryrun работают без MSYS2 в PATH.'
     }
     finally {
         $env:PATH = $savedPath

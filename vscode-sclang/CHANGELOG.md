@@ -1,5 +1,20 @@
 # Change Log
 
+## 0.6.0
+
+- Add **SClang: Build and Flash** and **SClang: Flash HEX** commands backed
+  by AVRDUDE. The SClang toolchain installer 0.6.0 bundles AVRDUDE 8.3.
+- Add programmer selection on first use (USBasp, Arduino as ISP, AVRISP mkII,
+  STK500v2, USBtinyISP, Bus Pirate, Atmel-ICE and custom AVRDUDE ids), optional
+  serial port and baud rate settings, and an MCU-to-AVRDUDE part mapping.
+- Add **SClang: Select Programmer**, a **Flash** status bar button, and
+  title/context menu actions.
+- Add the `sclang.programmer`, `sclang.programmerPort`, `sclang.baudRate`,
+  `sclang.avrdudePath`, `sclang.avrdudePart`, and `sclang.avrdudeExtraArgs`
+  settings.
+- Always generate a fresh HEX for **Build and Flash**, even when
+  `sclang.generateHex` is disabled. A failed build never flashes a stale HEX.
+
 ## 0.5.0
 
 - Add the bundled SClang language server (LSP): diagnostics via real

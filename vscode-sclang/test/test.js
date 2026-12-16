@@ -11,6 +11,7 @@ const project = require('../src/project');
 const model = require('../server/sclangModel');
 const { SourceIndex } = require('../server/workspaceIndex');
 const { parseResults } = require('../src/mi');
+const avrdude = require('../src/avrdude');
 const MCUS = require('../src/mcus');
 
 const extensionRoot = path.resolve(__dirname, '..');
@@ -173,6 +174,59 @@ function testModelAndIndex() {
         assert.ok(index.getMethods(struct).has('sum'));
     } finally {
         fs.rmSync(tempRoot, { recursive: true, force: true });
+    }
+}
+
+function testAvrdudeHelpers() {
+    assert.strictEqual(avrdude.avrdudePartForMcu('atmega328pb'), 'm328pb');
+    assert.strictEqual(avrdude.avrdudePartForMcu('atmega2560'), 'm2560');
+    assert.strictEqual(avrdude.avrdudePartForMcu('attiny85'), 't85');
+
+    const args = avrdude.buildAvrdudeArguments({
+        programmer: 'arduino',
+        port: 'COM3',
+        baudRate: '115200',
+        mcu: 'atmega328pb',
+        hexPath: 'C:\\proj\\build\\app.hex'
+    });
+    assert.deepStrictEqual(args, [
+        '-p', 'm328pb',
+        '-c', 'arduino',
+        '-P', 'COM3',
+        '-b', '115200',
+        '-U', 'flash:w:C:\\proj\\build\\app.hex:i'
+    ]);
+
+    const overrideArgs = avrdude.buildAvrdudeArguments({
+        programmer: 'usbasp',
+        mcu: 'atmega328pb',
+        part: 'm328p',
+        hexPath: 'C:\\proj\\build\\app.hex',
+        extraArgs: ['-B', '8']
+    });
+    assert.deepStrictEqual(overrideArgs, [
+        '-p', 'm328p',
+        '-c', 'usbasp',
+        '-B', '8',
+        '-U', 'flash:w:C:\\proj\\build\\app.hex:i'
+    ]);
+    assert.ok(avrdude.PROGRAMMERS.some(programmer => programmer.value === 'usbasp'));
+    assert.ok(avrdude.SERIAL_PROGRAMMERS.has('arduino'));
+    assert.strictEqual(avrdude.SERIAL_PROGRAMMERS.has('usbasp'), false);
+
+    const tempToolchain = fs.mkdtempSync(path.join(os.tmpdir(), 'sclang-avrdude-'));
+    try {
+        fs.mkdirSync(path.join(tempToolchain, 'bin'));
+        const executableName = process.platform === 'win32' ? 'avrdude.exe' : 'avrdude';
+        const executablePath = path.join(tempToolchain, 'bin', executableName);
+        fs.writeFileSync(executablePath, '');
+        assert.strictEqual(avrdude.findAvrdudePath('', tempToolchain, {}), executablePath);
+        assert.strictEqual(
+            avrdude.findAvrdudePath('C:\\custom\\avrdude.exe', tempToolchain, {}),
+            'C:\\custom\\avrdude.exe'
+        );
+    } finally {
+        fs.rmSync(tempToolchain, { recursive: true, force: true });
     }
 }
 
@@ -430,6 +484,7 @@ async function testGrammar() {
     testProjectHelpers();
     testModelAndIndex();
     testDebugProtocolHelpers();
+    testAvrdudeHelpers();
     await testGrammar();
     await testAtomicHighlighting();
     await testNestedSelfHighlighting();

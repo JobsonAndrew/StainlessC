@@ -1,2 +1,4 @@
 stage/
-dist/
+dist/*
+!dist/SClang-Toolchain-*-setup.exe
+!dist/SClang-Toolchain-*-setup.exe.sha256

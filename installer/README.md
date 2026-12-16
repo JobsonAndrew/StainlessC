@@ -1,4 +1,4 @@
-﻿# Установщик SClang Toolchain
+# Установщик SClang Toolchain
 
 `SClang-Toolchain-0.4.1-setup.exe` — установщик Windows для AVR8-тулчейна
 SClang (GCC 16.2.0 + Binutils 2.47 + AVR-LibC 2.3.2), собранный Inno Setup.
@@ -50,6 +50,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\installer\build-installer.
 
 Результат: `installer\dist\SClang-Toolchain-0.4.1-setup.exe` и файл
 `SClang-Toolchain-0.4.1-setup.exe.sha256`.
+
+Собранный установщик и его SHA-256 уже добавлены в репозиторий
+(`installer/dist/`). При пересборке они перезаписываются.
 
 Полезные параметры:
 

@@ -21,6 +21,12 @@ AVRDUDE 8.3
   Лицензия: GNU GPLv2 (GPL-2.0.txt).
   Исходники: https://github.com/avrdudes/avrdude
 
+AVR-GDB 17.2
+  Лицензия: GNU GPLv3 (GPL-3.0.txt).
+  Бинарник: https://github.com/ZakKemble/avr-gcc-build (release v16.1.0-1).
+  Исходники: https://sourceware.org/git/binutils-gdb.git (GDB 17.2),
+             https://github.com/ZakKemble/avr-gcc-build
+
 MSYS2 runtime (msys-2.0.dll) и библиотеки GMP, MPFR, MPC, ISL
   msys-2.0.dll распространяется по лицензии GNU GPLv2+ с исключениями
   Cygwin/MSYS2 (см. MSYS2-runtime-COPYING.txt).

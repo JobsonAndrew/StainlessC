@@ -1,13 +1,14 @@
 SClang AVR8 toolchain
 =====================
 
-Версия: 0.6.0 (GCC 16.2.0 + SClang + AVRDUDE 8.3)
+Версия: 0.7.0 (GCC 16.2.0 + SClang + AVRDUDE 8.3 + AVR-GDB 17.2)
 
 Состав:
   - GCC 16.2.0 (C frontend SClang, target avr)
   - GNU Binutils 2.47 (avr-as, avr-ld, avr-objcopy, avr-size, ...)
   - AVR-LibC 2.3.2 (заголовки и библиотеки для AVR8)
   - AVRDUDE 8.3 (avrdude.exe и avrdude.conf, прошивка AVR-контроллеров)
+  - AVR-GDB 17.2 (avr-gdb.exe, отладка AVR, включая симулятор target sim)
   - runtime DLL MSYS2 (msys-2.0.dll, msys-gmp-10.dll, msys-mpfr-6.dll,
     msys-mpc-3.dll, msys-isl-23.dll, msys-gcc_s-seh-1.dll).
     Отдельная установка MSYS2 не требуется.
@@ -100,11 +101,12 @@ self->value). Прежнее имя this больше не поддержива�
 
   avr-gcc -mmcu=atmega328pb -O0 -g -gdwarf-4 examples\led_counter.scl -o led.elf
 
-AVR-GDB в комплект не входит. Подойдёт avr-gdb из Atmel Studio/Microchip XC8,
-а также более новые сборки GNU GDB для AVR. Расширение SClang для VS Code
-запускает GDB автоматически и умеет работать с симулятором (target sim) и
-удалёнными целями (target remote). Отладочная информация библиотек из
-libgcc.a удалена, поэтому старый AVR-GDB 7.8 корректно читает DWARF
+В комплект входит AVR-GDB 17.2 (bin\avr-gdb.exe). Он поддерживает симулятор
+AVR (target sim) и удалённые цели (target remote), а также DWARF4/DWARF5.
+Расширение SClang для VS Code запускает GDB автоматически. При желании можно
+использовать внешний avr-gdb (Atmel Studio/Microchip XC8 или новую сборку GNU
+GDB), указав его в настройке sclang.gdbPath. Отладочная информация библиотек
+из libgcc.a удалена, поэтому старый AVR-GDB 7.8 также корректно читает DWARF
 пользовательского кода.
 
 Расширение VS Code

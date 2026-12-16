@@ -1,8 +1,8 @@
 # Установщик SClang Toolchain
 
-`SClang-Toolchain-0.6.0-setup.exe` — установщик Windows для AVR8-тулчейна
-SClang (GCC 16.2.0 + Binutils 2.47 + AVR-LibC 2.3.2 + AVRDUDE 8.3), собранный
-Inno Setup.
+`SClang-Toolchain-0.7.0-setup.exe` — установщик Windows для AVR8-тулчейна
+SClang (GCC 16.2.0 + Binutils 2.47 + AVR-LibC 2.3.2 + AVRDUDE 8.3 +
+AVR-GDB 17.2), собранный Inno Setup.
 
 ## Что делает установщик
 
@@ -19,6 +19,8 @@ Inno Setup.
 - Заменяет обёртки `sclang-*.cmd` на версии без привязки к `C:\msys64`.
 - Добавляет AVRDUDE 8.3 (`bin\avrdude.exe` и `bin\avrdude.conf`) и обёртку
   `sclang-avrdude.cmd`.
+- Добавляет AVR-GDB 17.2 (`bin\avr-gdb.exe`) с поддержкой симулятора AVR —
+  отладка работает без Atmel Studio и Microchip XC8.
 - Добавляет `README.txt`, `docs/`, `examples/`, `licenses/` и `sclang-env.cmd`.
 - По умолчанию (задача «Добавить каталог bin тулчейна в системный PATH»)
   добавляет `<установка>\bin` в **начало** системного `PATH` (чтобы runtime DLL
@@ -43,6 +45,8 @@ Inno Setup.
   (`bin\avr-gcc.exe`, `libexec\gcc\avr\16.2.0\cc1.exe` и т.д.);
 - собранный VSIX расширения VS Code (`vscode-sclang\sclang-*.vsix`); по
   умолчанию берётся самый свежий, либо путь задаётся параметром `-Vsix`;
+- готовый `avr-gdb.exe` 17.2 — по умолчанию
+  `installer\vendor\gdb\avr-gdb.exe` (можно задать `-GdbExe`);
 - MSYS2 в `C:\msys64\usr\bin` (нужны `strip.exe` и runtime DLL:
   `msys-2.0.dll`, `msys-gcc_s-seh-1.dll`, `msys-gmp-10.dll`,
   `msys-isl-23.dll`, `msys-mpc-3.dll`, `msys-mpfr-6.dll`);
@@ -65,8 +69,8 @@ cd C:\avrgc
 powershell -NoProfile -ExecutionPolicy Bypass -File .\installer\build-installer.ps1
 ```
 
-Результат: `installer\dist\SClang-Toolchain-0.6.0-setup.exe` и файл
-`SClang-Toolchain-0.6.0-setup.exe.sha256`.
+Результат: `installer\dist\SClang-Toolchain-0.7.0-setup.exe` и файл
+`SClang-Toolchain-0.7.0-setup.exe.sha256`.
 
 Собранный установщик и его SHA-256 уже добавлены в репозиторий
 (`installer/dist/`). При пересборке они перезаписываются.
@@ -82,13 +86,15 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\installer\build-installer.
 | `-Iscc <path>` | Путь к `ISCC.exe`. |
 | `-Vsix <path>` | VSIX расширения VS Code, встраиваемый в установщик (по умолчанию — самый свежий `vscode-sclang\sclang-*.vsix`). |
 | `-AvrdudeZip <path>` | Официальный архив `avrdude-v8.3-windows-x64.zip` (по умолчанию скачивается в `installer\cache`). |
+| `-GdbExe <path>` | Готовый `avr-gdb.exe` 17.2 (по умолчанию `installer\vendor\gdb\avr-gdb.exe`). |
 | `-KeepStage` | Не удалять staging-каталог после сборки. |
 | `-SkipSelfTest` | Пропустить проверочную сборку примеров. |
 
 Во время сборки выполняется self-test: staging-тулчейн собирает
 `examples\led_counter.scl` и `examples\atomic.scl` при `PATH`, в котором нет
-`C:\msys64\usr\bin`, а затем проверяет `avrdude -c dryrun` на полученном HEX.
-Это проверяет переносимость, наличие runtime DLL, обёрток и AVRDUDE.
+`C:\msys64\usr\bin`, проверяет `avrdude -c dryrun` на полученном HEX, а также
+`avr-gdb -batch -ex "target sim"`. Это проверяет переносимость, наличие
+runtime DLL, обёрток, AVRDUDE и AVR-GDB.
 
 ## Файлы
 
@@ -98,12 +104,16 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\installer\build-installer.
 - `build-installer.ps1` — staging, strip, упаковка, self-test, вызов ISCC.
 - `wrappers/` — шаблоны `sclang-*.cmd` (включая `sclang-avrdude.cmd`) и
   `sclang-env.cmd` без MSYS2.
+- `vendor/gdb/` — `avr-gdb.exe` 17.2 и сведения об источнике/хеше.
 - `toolchain-README.txt` — README, который попадёт в установленный тулчейн.
 - `licenses-README.txt` — пояснение по лицензиям компонентов.
 
+Для сборки установщика не требуется установленный Atmel Studio/Microchip XC8:
+AVR-GDB берётся из `vendor\gdb`.
+
 ## Примечания
 
-- Версия установщика — `0.6.0`, версия GCC — `16.2.0`. При изменении версии
+- Версия установщика — `0.7.0`, версия GCC — `16.2.0`. При изменении версии
   обновите `#define MyAppVersion` в `sclang-toolchain.iss`, README и
   `README.txt`.
 - Установщик требует прав администратора (запись в `C:\sclang-toolchain` по

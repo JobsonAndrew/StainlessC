@@ -1,5 +1,14 @@
 # Change Log
 
+## 0.7.0
+
+- The SClang toolchain installer 0.7.0 now bundles AVR-GDB 17.2, so
+  debugging works on a clean Windows PC without Atmel Studio or Microchip XC8.
+- The debug configuration provider now resolves `avr-gdb.exe` from the
+  configured `sclang.toolchainPath` when `sclang.gdbPath` is empty.
+- Update the debugging documentation for the bundled GDB and the new
+  installer version.
+
 ## 0.6.0
 
 - Add **SClang: Build and Flash** and **SClang: Flash HEX** commands backed

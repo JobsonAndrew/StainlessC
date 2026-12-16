@@ -1263,6 +1263,14 @@ class SclangDebugConfigurationProvider {
                 const configuredGdb = String(settings.get('gdbPath') || '').trim();
                 if (configuredGdb) {
                     config.gdbPath = configuredGdb;
+                } else {
+                    const toolchainPath = String(settings.get('toolchainPath') || '').trim();
+                    const bundledGdb = toolchainPath
+                        ? compiler.findTool(toolchainPath, 'avr-gdb')
+                        : '';
+                    if (bundledGdb && fs.existsSync(bundledGdb)) {
+                        config.gdbPath = bundledGdb;
+                    }
                 }
             }
             if (!config.cwd && activeUri) {

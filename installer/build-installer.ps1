@@ -6,7 +6,8 @@
     1. Копирует тулчейн во временный stage-каталог.
     2. Убирает отладочную информацию из .exe (strip --strip-unneeded) и AVR-архивов.
     3. Добавляет runtime DLL MSYS2, обёртки sclang-*.cmd, README, лицензии, docs,
-       AVRDUDE 8.3 и VSIX расширения VS Code (по умолчанию последний sclang-*.vsix).
+       AVRDUDE 8.3, AVR-GDB 17.2 и VSIX расширения VS Code (по умолчанию
+       последний sclang-*.vsix).
     4. Проверяет, что stage-тулчейн собирает примеры без C:\msys64 в PATH.
     5. Компилирует Inno Setup установщик.
 
@@ -26,6 +27,7 @@ param(
     [string]$Iscc = '',
     [string]$Vsix = '',
     [string]$AvrdudeZip = '',
+    [string]$GdbExe = '',
     [switch]$KeepStage,
     [switch]$SkipSelfTest
 )
@@ -87,6 +89,13 @@ if ($avrdudeHash -ne $AvrdudeSha256) {
     throw ("SHA-256 архива AVRDUDE не совпадает. Ожидался {0}, получен {1}. Удалите кэш или укажите официальный -AvrdudeZip." -f $AvrdudeSha256, $avrdudeHash)
 }
 Write-Host ("AVRDUDE архив: {0}" -f $AvrdudeZip)
+
+if (-not $GdbExe) {
+    $GdbExe = Join-Path $PSScriptRoot 'vendor\gdb\avr-gdb.exe'
+}
+$GdbExe = [System.IO.Path]::GetFullPath($GdbExe)
+Assert-Path $GdbExe 'AVR-GDB executable'
+Write-Host ("AVR-GDB: {0}" -f $GdbExe)
 
 if ($StageDir -eq $Toolchain) {
     throw 'StageDir не должен совпадать с каталогом исходного тулчейна.'
@@ -176,7 +185,7 @@ finally {
 }
 Write-Host ("  Удалена отладочная информация из {0} AVR-архивов." -f $archiveIndex)
 
-Write-Host '[3/6] Runtime DLL, обёртки, документация, лицензии и VSIX расширения'
+Write-Host '[3/6] Runtime DLL, обёртки, документация, лицензии, AVRDUDE, AVR-GDB и VSIX расширения'
 $stageBin = Join-Path $StageDir 'bin'
 foreach ($dll in $RuntimeDlls) {
     Copy-Item -LiteralPath (Join-Path $Msys2Bin $dll) -Destination (Join-Path $stageBin $dll) -Force
@@ -196,6 +205,9 @@ finally {
     Remove-Item -LiteralPath $avrdudeDir -Recurse -Force -ErrorAction SilentlyContinue
 }
 Write-Host ("  AVRDUDE {0}: bin\avrdude.exe + bin\avrdude.conf" -f $AvrdudeVersion)
+
+Copy-Item -LiteralPath $GdbExe -Destination (Join-Path $stageBin 'avr-gdb.exe') -Force
+Write-Host '  AVR-GDB 17.2: bin\avr-gdb.exe'
 
 $wrappersDir = Join-Path $PSScriptRoot 'wrappers'
 foreach ($wrapper in Get-ChildItem -LiteralPath $wrappersDir -File -Filter '*.cmd') {
@@ -278,6 +290,14 @@ if (-not $SkipSelfTest) {
         $ErrorActionPreference = $savedErrorAction
         if ($avrdudeExitCode -ne 0) { throw 'Self-test: avrdude.exe dryrun не прошёл.' }
 
+        # AVR-GDB должен запускаться без MSYS2 в PATH и подключаться к симулятору.
+        $savedErrorAction = $ErrorActionPreference
+        $ErrorActionPreference = 'Continue'
+        & (Join-Path $stageBin 'avr-gdb.exe') '-batch' '-ex' 'target sim' '-ex' 'quit' 2>&1 | Out-Null
+        $gdbExitCode = $LASTEXITCODE
+        $ErrorActionPreference = $savedErrorAction
+        if ($gdbExitCode -ne 0) { throw 'Self-test: avr-gdb.exe (target sim) не прошёл.' }
+
         # Вызов через обёртку при PATH без stage\bin: обёртка сама добавляет свой bin.
         $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
         $wrapper = Join-Path $stageBin 'sclang-gcc.cmd'
@@ -286,7 +306,7 @@ if (-not $SkipSelfTest) {
 
         Assert-Path (Join-Path $testDir 'led_counter.hex') 'led_counter.hex'
         Assert-Path (Join-Path $testDir 'atomic.elf') 'atomic.elf'
-        Write-Host '  Self-test пройден: avr-gcc.exe, wrapper sclang-gcc.cmd и avrdude dryrun работают без MSYS2 в PATH.'
+        Write-Host '  Self-test пройден: avr-gcc.exe, wrapper sclang-gcc.cmd, avrdude dryrun и avr-gdb target sim работают без MSYS2 в PATH.'
     }
     finally {
         $env:PATH = $savedPath

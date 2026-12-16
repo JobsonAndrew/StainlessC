@@ -77,35 +77,36 @@ int main(void)
 - `gcc/` — фронтенд C с SClang-расширениями, AVR-бэкенд и остальные части
   GCC 16.2.0;
 - `sclang-examples/`, `sclang-tests/` — примеры и тесты языка;
-- `vscode-sclang/` — исходники расширения VS Code (версия 0.6.0; LSP,
+- `vscode-sclang/` — исходники расширения VS Code (версия 0.7.0; LSP,
   прошивка через AVRDUDE и отладка через AVR-GDB);
 - `installer/` — скрипты сборки установщика SClang Toolchain для Windows.
 
 ## Установщик Windows
 
 В `installer/` находится проект сборки установщика (Inno Setup) для
-AVR8-тулчейна: GCC 16.2.0 + Binutils 2.47 + AVR-LibC 2.3.2 + AVRDUDE 8.3.
-Установщик кладёт runtime DLL MSYS2 внутрь тулчейна, убирает отладочную
-информацию из исполняемых файлов и AVR-архивов (включая DWARF5 из `libgcc.a`,
-который не понимает старый AVR-GDB 7.8), по желанию добавляет `bin` в `PATH`,
-создаёт ярлыки в меню «Пуск» и умеет удаляться штатным способом.
+AVR8-тулчейна: GCC 16.2.0 + Binutils 2.47 + AVR-LibC 2.3.2 + AVRDUDE 8.3 +
+AVR-GDB 17.2. Установщик кладёт runtime DLL MSYS2 внутрь тулчейна, убирает
+отладочную информацию из исполняемых файлов и AVR-архивов (включая DWARF5 из
+`libgcc.a`, который не понимает старый AVR-GDB 7.8), по желанию добавляет
+`bin` в `PATH`, создаёт ярлыки в меню «Пуск» и умеет удаляться штатным
+способом.
 
 Готовый установщик лежит в репозитории:
-[installer/dist/SClang-Toolchain-0.6.0-setup.exe](installer/dist/SClang-Toolchain-0.6.0-setup.exe).
+[installer/dist/SClang-Toolchain-0.7.0-setup.exe](installer/dist/SClang-Toolchain-0.7.0-setup.exe).
 Рядом находится файл с SHA-256. При пересборке скрипт обновляет установщик
 в `installer/dist/`.
 
 В установщик встроен VSIX расширения VS Code; на странице дополнительных
 задач есть галочка **«Установить расширение SClang для VS Code»**. Если она
 отмечена и найден `code.cmd`, расширение ставится автоматически. Тот же VSIX
-лежит в репозитории: [vscode-sclang/sclang-0.6.0.vsix](vscode-sclang/sclang-0.6.0.vsix).
+лежит в репозитории: [vscode-sclang/sclang-0.7.0.vsix](vscode-sclang/sclang-0.7.0.vsix).
 
 Для прошивки используется встроенный в тулчейн AVRDUDE 8.3
 (`C:\sclang-toolchain\bin\avrdude.exe`); расширение умеет собирать свежий HEX
 и прошивать контроллер командами **Build and Flash** / **Flash HEX**.
-Для отладки нужен `avr-gdb.exe` (в установщик не входит). Расширение
-автоматически находит GDB из Atmel Studio, Microchip XC8, `C:\sclang-toolchain\bin`
-или `PATH`; путь можно задать в `sclang.gdbPath`.
+Для отладки в тулчейн входит AVR-GDB 17.2 (`C:\sclang-toolchain\bin\avr-gdb.exe`);
+расширение также может использовать внешний GDB из Atmel Studio, Microchip
+XC8 или `PATH`; путь можно задать в `sclang.gdbPath`.
 
 Подробности и команды сборки — в
 [installer/README.md](installer/README.md).
@@ -124,8 +125,8 @@ C:\sclang-toolchain\bin\sclang-gcc.cmd -mmcu=atmega328pb -Os app.scl -o app.elf
 C:\sclang-toolchain\bin\sclang-objcopy.cmd -O ihex app.elf app.hex
 ```
 
-Готовый Windows-тулчейн в репозиторий не входит; приведённая команда
-показывает, как им пользоваться при локальной сборке.
+Готовый Windows-тулчейн распространяется установщиком (см. раздел выше);
+приведённая команда показывает, как им пользоваться.
 
 ## История
 
@@ -137,5 +138,7 @@ C:\sclang-toolchain\bin\sclang-objcopy.cmd -O ihex app.elf app.hex
 
 GCC распространяется под GNU GPLv3 и совместимыми лицензиями; см. файлы
 `COPYING*` в корне. AVRDUDE 8.3 распространяется под GNU GPLv2 — см.
-`installer/licenses-README.txt` и файл `COPYING` в корне.
-Расширение VS Code распространяется под MIT — см. `vscode-sclang/LICENSE`.
+`installer/licenses-README.txt` и файл `COPYING` в корне. AVR-GDB 17.2
+распространяется под GNU GPLv3 — см. `installer/licenses-README.txt` и
+`installer/vendor/gdb/README.md`. Расширение VS Code распространяется под
+MIT — см. `vscode-sclang/LICENSE`.

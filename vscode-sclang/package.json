@@ -2,7 +2,7 @@
   "name": "sclang",
   "displayName": "SClang",
   "description": "SClang (StainlessClang) language support for VS Code: syntax highlighting, LSP, one-click AVR builds, project builds, AVRDUDE flashing and AVR-GDB debugging.",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "publisher": "sclang",
   "license": "MIT",
   "repository": {

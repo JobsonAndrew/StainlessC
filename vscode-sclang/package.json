@@ -2,7 +2,7 @@
   "name": "sclang",
   "displayName": "SClang",
   "description": "SClang (StainlessClang) language support for VS Code: syntax highlighting, LSP, one-click AVR builds, project builds, AVRDUDE flashing and AVR-GDB debugging.",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "publisher": "sclang",
   "license": "MIT",
   "repository": {
@@ -39,6 +39,7 @@
     "onLanguage:sclang",
     "onLanguage:c",
     "onLanguage:cpp",
+    "onCommand:sclang.createProject",
     "onCommand:sclang.buildActive",
     "onCommand:sclang.buildDebug",
     "onCommand:sclang.buildProject",
@@ -83,6 +84,12 @@
       }
     ],
     "commands": [
+      {
+        "command": "sclang.createProject",
+        "title": "Create New Project",
+        "category": "SClang",
+        "icon": "$(new-folder)"
+      },
       {
         "command": "sclang.buildActive",
         "title": "Build Active File",

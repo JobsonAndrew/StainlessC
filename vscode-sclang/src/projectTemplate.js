@@ -1,0 +1,128 @@
+'use strict';
+
+const DEFAULT_MCU = 'atmega328pb';
+const DEFAULT_FCPU = '16000000UL';
+
+function sanitizeOutputName(name) {
+    const cleaned = String(name || '').trim()
+        .replace(/[^A-Za-z0-9_.-]+/g, '_')
+        .replace(/^[_.-]+|[_.-]+$/g, '');
+    return cleaned || 'project';
+}
+
+function createManifest(options) {
+    const {
+        name,
+        mcu = DEFAULT_MCU,
+        fcpu = DEFAULT_FCPU
+    } = options || {};
+    return JSON.stringify({
+        name: String(name || 'project'),
+        mcu,
+        sources: ['src/*.scl'],
+        includeDirectories: ['src'],
+        compilerFlags: [
+            '-std=gnu23',
+            '-funsigned-char',
+            '-funsigned-bitfields',
+            '-fpack-struct',
+            '-fshort-enums',
+            '-fno-strict-aliasing',
+            '-DNDEBUG',
+            `-DF_CPU=${fcpu}`,
+            '-ffunction-sections',
+            '-fdata-sections'
+        ],
+        linkerFlags: ['-mrelax', '-Wl,--gc-sections'],
+        outputDirectory: 'build',
+        outputName: sanitizeOutputName(name),
+        generateHex: true
+    }, null, 2) + '\n';
+}
+
+function createMainSource() {
+    return `#include <avr/io.h>
+#include <util/delay.h>
+
+typedef struct Blink_t {
+    volatile uint8_t *port;
+    volatile uint8_t *ddr;
+    uint8_t mask;
+
+    void init(void);
+    void toggle(void);
+} Blink_t;
+
+void Blink_t::init(void)
+{
+    *self->ddr |= self->mask;
+}
+
+void Blink_t::toggle(void)
+{
+    *self->port ^= self->mask;
+}
+
+int main(void)
+{
+    Blink_t led = { &PORTB, &DDRB, _BV(PB0) };
+
+    led.init();
+
+    for (;;) {
+        led.toggle();
+        _delay_ms(500);
+    }
+}
+`;
+}
+
+function createReadme(options) {
+    const {
+        name,
+        mcu = DEFAULT_MCU,
+        fcpu = DEFAULT_FCPU
+    } = options || {};
+    return [
+        `# ${name}`,
+        '',
+        `AVR8 SClang project for \`${mcu}\` (F_CPU = \`${fcpu}\`).`,
+        '',
+        '## Build',
+        '',
+        '- Open this folder in VS Code.',
+        '- Run **SClang: Build Project** (`Ctrl+Alt+Shift+B`) or click **Project** in the status bar.',
+        '- The output is written to `build/` (`.elf` and `.hex`).',
+        '',
+        '## Flash',
+        '',
+        '- Connect a programmer (USBasp, Arduino as ISP, AVRISP mkII, ...).',
+        '- Run **SClang: Build and Flash** or **SClang: Flash HEX**.',
+        '- Choose the programmer on first use. For a serial bootloader, also set the port',
+        '  (for example `COM3`) and the baud rate (for example `115200`).',
+        '',
+        '## Debug',
+        '',
+        '1. Run **SClang: Build Debug File**.',
+        '2. Open **Run and Debug**, create a `sclang` launch configuration, and start it.',
+        '3. Use the AVR-GDB simulator or a remote GDB server.',
+        '',
+        'The MCU and clock frequency are configured in `sclang.project.json`.',
+        'If the board runs at another frequency, change `-DF_CPU=...` there.',
+        ''
+    ].join('\n');
+}
+
+function createGitignore() {
+    return 'build/\n';
+}
+
+module.exports = {
+    DEFAULT_MCU,
+    DEFAULT_FCPU,
+    sanitizeOutputName,
+    createManifest,
+    createMainSource,
+    createReadme,
+    createGitignore
+};

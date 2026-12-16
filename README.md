@@ -69,15 +69,16 @@ int main(void)
 - [sclang-examples/](sclang-examples/) — примеры программ.
 - [sclang-tests/](sclang-tests/) — тесты атомарных операторов и методов.
 - [vscode-sclang/README.md](vscode-sclang/README.md) — расширение VS Code:
-  подсветка SClang, языковой сервер (LSP), сборка одиночных файлов и проектов
-  по `sclang.project.json`, прошивка через AVRDUDE и отладка через AVR-GDB.
+  подсветка SClang, языковой сервер (LSP), создание нового проекта,
+  сборка одиночных файлов и проектов по `sclang.project.json`, прошивка через
+  AVRDUDE и отладка через AVR-GDB.
 
 ## Состав репозитория
 
 - `gcc/` — фронтенд C с SClang-расширениями, AVR-бэкенд и остальные части
   GCC 16.2.0;
 - `sclang-examples/`, `sclang-tests/` — примеры и тесты языка;
-- `vscode-sclang/` — исходники расширения VS Code (версия 0.7.0; LSP,
+- `vscode-sclang/` — исходники расширения VS Code (версия 0.8.0; LSP,
   прошивка через AVRDUDE и отладка через AVR-GDB);
 - `installer/` — скрипты сборки установщика SClang Toolchain для Windows.
 
@@ -92,14 +93,14 @@ AVR-GDB 17.2. Установщик кладёт runtime DLL MSYS2 внутрь �
 способом.
 
 Готовый установщик лежит в репозитории:
-[installer/dist/SClang-Toolchain-0.7.0-setup.exe](installer/dist/SClang-Toolchain-0.7.0-setup.exe).
+[installer/dist/SClang-Toolchain-0.8.0-setup.exe](installer/dist/SClang-Toolchain-0.8.0-setup.exe).
 Рядом находится файл с SHA-256. При пересборке скрипт обновляет установщик
 в `installer/dist/`.
 
 В установщик встроен VSIX расширения VS Code; на странице дополнительных
 задач есть галочка **«Установить расширение SClang для VS Code»**. Если она
 отмечена и найден `code.cmd`, расширение ставится автоматически. Тот же VSIX
-лежит в репозитории: [vscode-sclang/sclang-0.7.0.vsix](vscode-sclang/sclang-0.7.0.vsix).
+лежит в репозитории: [vscode-sclang/sclang-0.8.0.vsix](vscode-sclang/sclang-0.8.0.vsix).
 
 Для прошивки используется встроенный в тулчейн AVRDUDE 8.3
 (`C:\sclang-toolchain\bin\avrdude.exe`); расширение умеет собирать свежий HEX

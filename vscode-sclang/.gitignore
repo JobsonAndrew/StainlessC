@@ -1,4 +1,4 @@
 node_modules/
 *.vsix
-!sclang-0.7.0.vsix
+!sclang-0.8.0.vsix
 out/

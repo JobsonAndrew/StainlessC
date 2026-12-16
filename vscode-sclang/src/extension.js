@@ -7,6 +7,7 @@ const compiler = require('./compiler');
 const project = require('./project');
 const MCUS = require('./mcus');
 const avrdude = require('./avrdude');
+const projectTemplate = require('./projectTemplate');
 const { LanguageClient, TransportKind } = require('vscode-languageclient/node');
 
 const PREFERRED_MCUS = [
@@ -1096,6 +1097,126 @@ async function selectMcu(argument) {
     updateStatusBars();
 }
 
+function projectNameError(name, parentDirectory) {
+    const trimmed = String(name || '').trim();
+    if (!trimmed) {
+        return 'Enter a project name.';
+    }
+    if (trimmed === '.' || trimmed === '..') {
+        return 'Invalid project name.';
+    }
+    if (/[<>:"/\\|?*\u0000-\u001f]/.test(trimmed)) {
+        return 'The name contains characters that are not allowed in a folder name.';
+    }
+    if (/[. ]$/.test(trimmed)) {
+        return 'The name must not end with a dot or a space.';
+    }
+    if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i.test(trimmed)) {
+        return 'This name is reserved on Windows.';
+    }
+    if (fs.existsSync(path.join(parentDirectory, trimmed))) {
+        return 'A file or folder with this name already exists.';
+    }
+    return undefined;
+}
+
+async function createProject() {
+    const parentSelection = await vscode.window.showOpenDialog({
+        canSelectFiles: false,
+        canSelectFolders: true,
+        canSelectMany: false,
+        openLabel: 'Select Parent Folder',
+        title: 'SClang: Select Parent Folder for New Project'
+    });
+    if (!parentSelection || parentSelection.length === 0) {
+        return;
+    }
+    const parentDirectory = parentSelection[0].fsPath;
+    const name = await vscode.window.showInputBox({
+        prompt: 'Project name',
+        value: 'avr8-project',
+        validateInput: value => projectNameError(value, parentDirectory)
+    });
+    if (name === undefined) {
+        return;
+    }
+    const projectName = name.trim();
+    const nameError = projectNameError(projectName, parentDirectory);
+    if (nameError) {
+        vscode.window.showErrorMessage(`SClang: ${nameError}`);
+        return;
+    }
+    const projectDirectory = path.join(parentDirectory, projectName);
+    const sourceDirectory = path.join(projectDirectory, 'src');
+    const mcu = String(
+        getConfiguration(vscode.Uri.file(parentDirectory)).get('mcu') ||
+        projectTemplate.DEFAULT_MCU
+    ).trim() || projectTemplate.DEFAULT_MCU;
+
+    let created = false;
+    try {
+        fs.mkdirSync(projectDirectory);
+        created = true;
+        fs.mkdirSync(sourceDirectory);
+        fs.writeFileSync(
+            path.join(projectDirectory, 'sclang.project.json'),
+            projectTemplate.createManifest({ name: projectName, mcu }),
+            'utf8'
+        );
+        fs.writeFileSync(
+            path.join(sourceDirectory, 'main.scl'),
+            projectTemplate.createMainSource(),
+            'utf8'
+        );
+        fs.writeFileSync(
+            path.join(projectDirectory, 'README.md'),
+            projectTemplate.createReadme({ name: projectName, mcu }),
+            'utf8'
+        );
+        fs.writeFileSync(
+            path.join(projectDirectory, '.gitignore'),
+            projectTemplate.createGitignore(),
+            'utf8'
+        );
+    } catch (error) {
+        if (created) {
+            try {
+                fs.rmSync(projectDirectory, { recursive: true, force: true });
+            } catch (cleanupError) {
+                // Ignore cleanup errors and report the original failure.
+            }
+        }
+        vscode.window.showErrorMessage(
+            `SClang: cannot create project: ${error.message}`
+        );
+        return;
+    }
+
+    const action = await vscode.window.showInformationMessage(
+        `SClang: project "${projectName}" created at ${projectDirectory}`,
+        'Open Project',
+        'Open main.scl'
+    );
+    if (action === 'Open Project') {
+        await vscode.commands.executeCommand(
+            'vscode.openFolder',
+            vscode.Uri.file(projectDirectory),
+            true
+        );
+    } else if (action === 'Open main.scl') {
+        try {
+            const document = await vscode.workspace.openTextDocument(
+                vscode.Uri.file(path.join(sourceDirectory, 'main.scl'))
+            );
+            await vscode.window.showTextDocument(document);
+        } catch (error) {
+            vscode.window.showErrorMessage(
+                `SClang: cannot open main.scl: ${error.message}`
+            );
+        }
+    }
+}
+
 async function cleanOutput(argument) {
     const sourceUri = resolveSourceUri(argument);
     if (!sourceUri || !isBuildable(sourceUri)) {
@@ -1337,6 +1458,7 @@ function activate(context) {
         flashStatusBar,
         buildStatusBar,
         projectStatusBar,
+        vscode.commands.registerCommand('sclang.createProject', createProject),
         vscode.commands.registerCommand('sclang.buildActive', buildActive),
         vscode.commands.registerCommand('sclang.buildDebug', buildDebug),
         vscode.commands.registerCommand('sclang.buildProject', buildProject),

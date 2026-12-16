@@ -1,7 +1,7 @@
 SClang AVR8 toolchain
 =====================
 
-Версия: 0.7.0 (GCC 16.2.0 + SClang + AVRDUDE 8.3 + AVR-GDB 17.2)
+Версия: 0.8.0 (GCC 16.2.0 + SClang + AVRDUDE 8.3 + AVR-GDB 17.2)
 
 Состав:
   - GCC 16.2.0 (C frontend SClang, target avr)

@@ -1,5 +1,13 @@
 # Change Log
 
+## 0.8.0
+
+- Add **SClang: Create New Project** command. It asks for a parent folder and
+  project name, then creates `sclang.project.json`, `src/main.scl`, `README.md`
+  and `.gitignore`. The new project uses the current `sclang.mcu` setting.
+- The generated project is ready for **Build Project**, **Build and Flash** and
+  **Build Debug File**.
+
 ## 0.7.0
 
 - The SClang toolchain installer 0.7.0 now bundles AVR-GDB 17.2, so

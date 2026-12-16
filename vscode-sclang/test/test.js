@@ -12,6 +12,7 @@ const model = require('../server/sclangModel');
 const { SourceIndex } = require('../server/workspaceIndex');
 const { parseResults } = require('../src/mi');
 const avrdude = require('../src/avrdude');
+const projectTemplate = require('../src/projectTemplate');
 const MCUS = require('../src/mcus');
 
 const extensionRoot = path.resolve(__dirname, '..');
@@ -228,6 +229,31 @@ function testAvrdudeHelpers() {
     } finally {
         fs.rmSync(tempToolchain, { recursive: true, force: true });
     }
+}
+
+function testProjectTemplate() {
+    assert.strictEqual(projectTemplate.sanitizeOutputName('My Project!'), 'My_Project');
+    assert.strictEqual(projectTemplate.sanitizeOutputName('???'), 'project');
+
+    const manifest = JSON.parse(projectTemplate.createManifest({
+        name: 'My Project',
+        mcu: 'atmega328pb'
+    }));
+    assert.strictEqual(manifest.name, 'My Project');
+    assert.strictEqual(manifest.mcu, 'atmega328pb');
+    assert.strictEqual(manifest.outputName, 'My_Project');
+    assert.deepStrictEqual(manifest.sources, ['src/*.scl']);
+    assert.deepStrictEqual(manifest.includeDirectories, ['src']);
+    assert.ok(manifest.compilerFlags.includes('-DF_CPU=16000000UL'));
+    assert.strictEqual(manifest.generateHex, true);
+
+    const source = projectTemplate.createMainSource();
+    assert.ok(source.includes('Blink_t::init'));
+    assert.ok(source.includes('Blink_t::toggle'));
+    assert.ok(source.includes('self->port'));
+    assert.ok(source.includes('_delay_ms(500)'));
+    assert.ok(projectTemplate.createReadme({ name: 'My Project' }).includes('Build Project'));
+    assert.strictEqual(projectTemplate.createGitignore(), 'build/\n');
 }
 
 function testDebugProtocolHelpers() {
@@ -485,6 +511,7 @@ async function testGrammar() {
     testModelAndIndex();
     testDebugProtocolHelpers();
     testAvrdudeHelpers();
+    testProjectTemplate();
     await testGrammar();
     await testAtomicHighlighting();
     await testNestedSelfHighlighting();

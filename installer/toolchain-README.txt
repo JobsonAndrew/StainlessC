@@ -1,0 +1,79 @@
+﻿SClang AVR8 toolchain
+=====================
+
+Версия: 0.4.1 (GCC 16.2.0 + SClang)
+
+Состав:
+  - GCC 16.2.0 (C frontend SClang, target avr)
+  - GNU Binutils 2.47 (avr-as, avr-ld, avr-objcopy, avr-size, ...)
+  - AVR-LibC 2.3.2 (заголовки и библиотеки для AVR8)
+  - runtime DLL MSYS2 (msys-2.0.dll, msys-gmp-10.dll, msys-mpfr-6.dll,
+    msys-mpc-3.dll, msys-isl-23.dll, msys-gcc_s-seh-1.dll).
+    Отдельная установка MSYS2 не требуется.
+
+Поддерживаются AVR8-устройства GCC, включая ATmega328P и ATmega328PB.
+Для ATmega328PB доступны:
+  - avr/include/avr/iom328pb.h
+  - avr/lib/avr5/crtatmega328pb.o
+  - avr/lib/avr5/libatmega328pb.a
+
+Быстрый старт
+-------------
+
+Если каталог bin этого тулчейна добавлен в PATH:
+
+  avr-gcc -mmcu=atmega328pb -Os -Wall examples\blink328pb.c -o blink.elf
+  avr-objcopy -O ihex blink.elf blink.hex
+  avr-size blink.elf
+
+Или через обёртки из каталога bin:
+
+  <каталог установки>\bin\sclang-gcc.cmd -mmcu=atmega328pb -Os ^
+      examples\blink328pb.c -o blink.elf
+  <каталог установки>\bin\sclang-objcopy.cmd -O ihex blink.elf blink.hex
+  <каталог установки>\bin\sclang-size.cmd blink.elf
+
+Обёртки sclang-*.cmd сами добавляют <каталог установки>\bin в PATH на время
+вызова. Для обычного сеанса cmd можно выполнить:
+
+  call <каталог установки>\sclang-env.cmd
+
+после чего доступны avr-gcc, avr-as, avr-ld, avr-objcopy и другие команды.
+В ярлыке «SClang Command Prompt» это делается автоматически.
+
+Заголовки подключаются как обычно:
+
+  #include <avr/io.h>
+
+Каталог заголовков: <каталог установки>\avr\include
+
+SClang
+------
+
+SClang-методы структур включены по умолчанию; отключаются опцией -fno-sclang.
+Методы также можно включить явно опцией -fsclang.
+Внутри метода указатель на текущий объект называется self (например,
+self->value). Прежнее имя this больше не поддерживается.
+
+Атомарные операторы SClang (входят в -fsclang):
+  :=        атомарная запись
+  @expr     атомарное чтение
+  lhs @= rhs  атомарное чтение rhs с обычной записью в lhs
+  lhs @op=  атомарный read-modify-write
+  @critical { ... }  критическая секция
+Состояние прерываний (SREG) сохраняется и восстанавливается.
+Для типов больше 4 байт включено предупреждение -Wsclang-atomic-size
+(отключается -Wno-sclang-atomic-size).
+
+Исходники можно сохранять с расширениями .scl и .sclang: компилятор
+распознаёт их как C. Пример на SClang: examples\led_counter.scl.
+Пример атомарных операторов: examples\atomic.scl.
+Пример с таймером и атомарным счётчиком: examples\timer_ticks.scl.
+
+Документация находится в каталоге docs:
+  docs\SCLANG.md
+  docs\SCLANG-DIFFERENCES.md
+
+Лицензии компонентов — в каталоге licenses.
+
+Проект SClang: https://github.com/JobsonAndrew/SClang

@@ -1,0 +1,234 @@
+﻿<#
+.SYNOPSIS
+    Собирает установщик SClang AVR8 Toolchain (Inno Setup).
+
+.DESCRIPTION
+    1. Копирует тулчейн во временный stage-каталог.
+    2. Убирает отладочную информацию из .exe (strip --strip-unneeded).
+    3. Добавляет runtime DLL MSYS2, обёртки sclang-*.cmd, README, лицензии и docs.
+    4. Проверяет, что stage-тулчейн собирает примеры без C:\msys64 в PATH.
+    5. Компилирует Inno Setup установщик.
+
+    Требуются: Inno Setup 6+, MSYS2 (strip.exe и runtime DLL), исходный
+    тулчейн (по умолчанию C:\sclang-toolchain).
+
+.EXAMPLE
+    .\build-installer.ps1
+    .\build-installer.ps1 -Toolchain D:\sclang-toolchain -KeepStage
+#>
+[CmdletBinding()]
+param(
+    [string]$Toolchain = $(if ($env:SCLANG_TOOLCHAIN) { $env:SCLANG_TOOLCHAIN } else { 'C:\sclang-toolchain' }),
+    [string]$Msys2Bin = $(if ($env:MSYS2_BIN) { $env:MSYS2_BIN } else { 'C:\msys64\usr\bin' }),
+    [string]$StageDir = '',
+    [string]$OutputDir = '',
+    [string]$Iscc = '',
+    [switch]$KeepStage,
+    [switch]$SkipSelfTest
+)
+
+$ErrorActionPreference = 'Stop'
+
+$RepoRoot = Split-Path -Parent $PSScriptRoot
+if (-not $StageDir) { $StageDir = Join-Path $PSScriptRoot 'stage' }
+if (-not $OutputDir) { $OutputDir = Join-Path $PSScriptRoot 'dist' }
+$Toolchain = [System.IO.Path]::GetFullPath($Toolchain)
+$StageDir  = [System.IO.Path]::GetFullPath($StageDir)
+$OutputDir = [System.IO.Path]::GetFullPath($OutputDir)
+
+function Assert-Path([string]$path, [string]$what) {
+    if (-not (Test-Path -LiteralPath $path)) {
+        throw "$what не найден: $path"
+    }
+}
+
+Assert-Path (Join-Path $Toolchain 'bin\avr-gcc.exe') 'avr-gcc.exe'
+Assert-Path (Join-Path $Toolchain 'bin\avr-objcopy.exe') 'avr-objcopy.exe'
+Assert-Path (Join-Path $Toolchain 'libexec\gcc\avr\16.2.0\cc1.exe') 'cc1.exe'
+Assert-Path (Join-Path $Msys2Bin 'strip.exe') 'MSYS2 strip.exe'
+Assert-Path (Join-Path $PSScriptRoot 'sclang-toolchain.iss') 'Inno Setup script'
+
+if ($StageDir -eq $Toolchain) {
+    throw 'StageDir не должен совпадать с каталогом исходного тулчейна.'
+}
+$stageRoot = [System.IO.Path]::GetPathRoot($StageDir).TrimEnd('\')
+if ($StageDir.TrimEnd('\') -eq $stageRoot) {
+    throw 'StageDir не должен быть корнем диска.'
+}
+if ($StageDir -eq $RepoRoot) {
+    throw 'StageDir не должен совпадать с корнем репозитория.'
+}
+
+if (-not $Iscc) {
+    $candidates = @(
+        (Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 6\ISCC.exe'),
+        'C:\Program Files\Inno Setup 6\ISCC.exe',
+        'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
+    )
+    $Iscc = $candidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+    if (-not $Iscc) {
+        $cmd = Get-Command iscc.exe -ErrorAction SilentlyContinue
+        if ($cmd) { $Iscc = $cmd.Source }
+    }
+    if (-not $Iscc) {
+        throw 'ISCC.exe не найден. Установите Inno Setup 6+ или укажите -Iscc.'
+    }
+}
+Assert-Path $Iscc 'ISCC.exe'
+
+$RuntimeDlls = @(
+    'msys-2.0.dll',
+    'msys-gcc_s-seh-1.dll',
+    'msys-gmp-10.dll',
+    'msys-isl-23.dll',
+    'msys-mpc-3.dll',
+    'msys-mpfr-6.dll'
+)
+foreach ($dll in $RuntimeDlls) {
+    Assert-Path (Join-Path $Msys2Bin $dll) "runtime DLL $dll"
+}
+
+Write-Host "[1/6] Копирование тулчейна в stage: $StageDir"
+if (Test-Path -LiteralPath $StageDir) {
+    Remove-Item -LiteralPath $StageDir -Recurse -Force
+}
+New-Item -ItemType Directory -Force -Path $StageDir | Out-Null
+& robocopy.exe $Toolchain $StageDir /E /NFL /NDL /NJH /NJS /NP /R:1 /W:1 | Out-Null
+$robocopyCode = $LASTEXITCODE
+if ($robocopyCode -ge 8) {
+    throw "robocopy завершился с ошибкой (код $robocopyCode)."
+}
+
+Write-Host '[2/6] Удаление отладочной информации (.exe)'
+$strip = Join-Path $Msys2Bin 'strip.exe'
+$exes = Get-ChildItem -LiteralPath $StageDir -Recurse -File -Filter '*.exe'
+$i = 0
+foreach ($exe in $exes) {
+    $i++
+    Write-Host ("  STRIP {0}/{1} {2}" -f $i, $exes.Count, $exe.FullName.Substring($StageDir.Length + 1))
+    & $strip '--strip-unneeded' $exe.FullName 2>&1 | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+        throw "strip завершился с ошибкой: $($exe.FullName)"
+    }
+}
+
+Write-Host '[3/6] Runtime DLL, обёртки, документация и лицензии'
+$stageBin = Join-Path $StageDir 'bin'
+foreach ($dll in $RuntimeDlls) {
+    Copy-Item -LiteralPath (Join-Path $Msys2Bin $dll) -Destination (Join-Path $stageBin $dll) -Force
+}
+
+$wrappersDir = Join-Path $PSScriptRoot 'wrappers'
+foreach ($wrapper in Get-ChildItem -LiteralPath $wrappersDir -File -Filter '*.cmd') {
+    $destination = if ($wrapper.Name -eq 'sclang-env.cmd') {
+        Join-Path $StageDir $wrapper.Name
+    } else {
+        Join-Path $stageBin $wrapper.Name
+    }
+    Copy-Item -LiteralPath $wrapper.FullName -Destination $destination -Force
+}
+
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'toolchain-README.txt') -Destination (Join-Path $StageDir 'README.txt') -Force
+
+$docsDir = Join-Path $StageDir 'docs'
+New-Item -ItemType Directory -Force -Path $docsDir | Out-Null
+foreach ($doc in 'SCLANG.md', 'SCLANG-DIFFERENCES.md', 'README.md') {
+    $source = Join-Path $RepoRoot $doc
+    if (Test-Path -LiteralPath $source) {
+        Copy-Item -LiteralPath $source -Destination (Join-Path $docsDir $doc) -Force
+    }
+}
+
+$licensesDir = Join-Path $StageDir 'licenses'
+New-Item -ItemType Directory -Force -Path $licensesDir | Out-Null
+$gccLicenses = @{
+    'COPYING'         = 'GPL-2.0.txt'
+    'COPYING3'        = 'GPL-3.0.txt'
+    'COPYING.LIB'     = 'LGPL-2.1.txt'
+    'COPYING3.LIB'    = 'LGPL-3.0.txt'
+    'COPYING.RUNTIME' = 'GCC-RUNTIME-EXCEPTION.txt'
+}
+foreach ($entry in $gccLicenses.GetEnumerator()) {
+    $source = Join-Path $RepoRoot $entry.Key
+    if (Test-Path -LiteralPath $source) {
+        Copy-Item -LiteralPath $source -Destination (Join-Path $licensesDir $entry.Value) -Force
+    }
+}
+$extraLicenses = @(
+    @{ Source = (Join-Path (Split-Path -Parent $Msys2Bin) 'share\doc\Cygwin\COPYING');      Name = 'MSYS2-runtime-COPYING.txt' },
+    @{ Source = (Join-Path (Split-Path -Parent $Msys2Bin) 'share\licenses\isl\LICENSE');    Name = 'isl-LICENSE.txt' },
+    @{ Source = (Join-Path (Split-Path -Parent $Msys2Bin) 'share\doc\mpfr\COPYING');        Name = 'mpfr-COPYING.txt' },
+    @{ Source = (Join-Path (Split-Path -Parent $Msys2Bin) 'share\doc\mpfr\COPYING.LESSER'); Name = 'mpfr-COPYING.LESSER.txt' }
+)
+foreach ($item in $extraLicenses) {
+    if (Test-Path -LiteralPath $item.Source) {
+        Copy-Item -LiteralPath $item.Source -Destination (Join-Path $licensesDir $item.Name) -Force
+    }
+}
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'licenses-README.txt') -Destination (Join-Path $licensesDir 'README.txt') -Force
+Assert-Path (Join-Path $licensesDir 'GPL-3.0.txt') 'GPL-3.0.txt для LicenseFile'
+
+Write-Host '[4/6] Проверка stage-тулчейна без C:\msys64 в PATH'
+if (-not $SkipSelfTest) {
+    $testDir = Join-Path $env:TEMP ('sclang-installer-selftest-' + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Force -Path $testDir | Out-Null
+    $savedPath = $env:PATH
+    try {
+        $env:PATH = "$stageBin;$env:SystemRoot\System32;$env:SystemRoot"
+
+        # Прямой вызов avr-gcc.exe — так работает VS Code-расширение.
+        & (Join-Path $stageBin 'avr-gcc.exe') '-mmcu=atmega328pb' '-Os' (Join-Path $StageDir 'examples\led_counter.scl') '-o' (Join-Path $testDir 'led_counter.elf')
+        if ($LASTEXITCODE -ne 0) { throw 'Self-test: avr-gcc.exe не собрал led_counter.scl.' }
+        & (Join-Path $stageBin 'avr-objcopy.exe') '-O' 'ihex' (Join-Path $testDir 'led_counter.elf') (Join-Path $testDir 'led_counter.hex')
+        if ($LASTEXITCODE -ne 0) { throw 'Self-test: avr-objcopy.exe не создал HEX.' }
+
+        # Вызов через обёртку при PATH без stage\bin: обёртка сама добавляет свой bin.
+        $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+        $wrapper = Join-Path $stageBin 'sclang-gcc.cmd'
+        & $wrapper '-mmcu=atmega328pb' '-Os' (Join-Path $StageDir 'examples\atomic.scl') '-o' (Join-Path $testDir 'atomic.elf')
+        if ($LASTEXITCODE -ne 0) { throw 'Self-test: sclang-gcc.cmd не собрал atomic.scl.' }
+
+        Assert-Path (Join-Path $testDir 'led_counter.hex') 'led_counter.hex'
+        Assert-Path (Join-Path $testDir 'atomic.elf') 'atomic.elf'
+        Write-Host '  Self-test пройден: direct avr-gcc.exe и wrapper sclang-gcc.cmd работают без MSYS2 в PATH.'
+    }
+    finally {
+        $env:PATH = $savedPath
+        Remove-Item -LiteralPath $testDir -Recurse -Force -ErrorAction SilentlyContinue
+    }
+} else {
+    Write-Host '  Self-test пропущен (-SkipSelfTest).'
+}
+
+Write-Host '[5/6] Компиляция установщика Inno Setup'
+if (-not (Test-Path -LiteralPath $OutputDir)) {
+    New-Item -ItemType Directory -Force -Path $OutputDir | Out-Null
+}
+$iss = Join-Path $PSScriptRoot 'sclang-toolchain.iss'
+$isccArgs = @('/Qp', "/DStageDir=$StageDir", "/DOutputDir=$OutputDir", $iss)
+& $Iscc @isccArgs 2>&1 | ForEach-Object { $_ }
+if ($LASTEXITCODE -ne 0) {
+    throw "ISCC завершился с ошибкой (код $LASTEXITCODE)."
+}
+
+$installer = Get-ChildItem -LiteralPath $OutputDir -File -Filter 'SClang-Toolchain-*-setup.exe' |
+    Sort-Object LastWriteTime -Descending | Select-Object -First 1
+if (-not $installer) {
+    throw 'ISCC не создал установщик.'
+}
+$hash = (Get-FileHash -LiteralPath $installer.FullName -Algorithm SHA256).Hash
+$hashFile = $installer.FullName + '.sha256'
+Set-Content -LiteralPath $hashFile -Value ("{0}  {1}" -f $hash, $installer.Name) -Encoding ascii
+
+Write-Host ''
+Write-Host ("Готово: {0}" -f $installer.FullName)
+Write-Host ("Размер: {0:N1} MB" -f ($installer.Length / 1MB))
+Write-Host ("SHA256: {0}" -f $hash)
+Write-Host ("Хеш-файл: {0}" -f $hashFile)
+
+if (-not $KeepStage) {
+    Write-Host "[6/6] Удаление stage-каталога (используйте -KeepStage, чтобы сохранить)"
+    Remove-Item -LiteralPath $StageDir -Recurse -Force
+} else {
+    Write-Host "[6/6] Stage сохранён: $StageDir"
+}

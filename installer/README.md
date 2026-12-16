@@ -1,0 +1,94 @@
+﻿# Установщик SClang Toolchain
+
+`SClang-Toolchain-0.4.1-setup.exe` — установщик Windows для AVR8-тулчейна
+SClang (GCC 16.2.0 + Binutils 2.47 + AVR-LibC 2.3.2), собранный Inno Setup.
+
+## Что делает установщик
+
+- Устанавливает тулчейн в каталог, выбранный пользователем (по умолчанию
+  `C:\sclang-toolchain`, чтобы совпадать со значением по умолчанию
+  `sclang.toolchainPath` в VS Code-расширении).
+- Убирает отладочную информацию из `.exe` (`strip --strip-unneeded`) — размер
+  тулчейна уменьшается с ~2,1 ГБ до ~0,4 ГБ.
+- Кладёт рядом с компилятором runtime DLL MSYS2 (`msys-2.0.dll` и др.),
+  поэтому отдельная установка MSYS2 для работы тулчейна не требуется.
+- Заменяет обёртки `sclang-*.cmd` на версии без привязки к `C:\msys64`.
+- Добавляет `README.txt`, `docs/`, `examples/`, `licenses/` и `sclang-env.cmd`.
+- По умолчанию (задача «Добавить каталог bin тулчейна в системный PATH»)
+  добавляет `<установка>\bin` в **начало** системного `PATH` (чтобы runtime DLL
+  тулчейна имели приоритет над возможной отдельной установкой MSYS2); при
+  удалении установщик убирает только ту запись PATH, которую добавил сам.
+- Создаёт ярлыки в меню «Пуск»: README, Examples, SClang Command Prompt,
+  Uninstall.
+- Умеет удаляться штатным средством Windows / Inno Setup.
+
+## Требования для сборки
+
+На машине сборки нужны:
+
+- исходный тулчейн — по умолчанию `C:\sclang-toolchain`
+  (`bin\avr-gcc.exe`, `libexec\gcc\avr\16.2.0\cc1.exe` и т.д.);
+- MSYS2 в `C:\msys64\usr\bin` (нужны `strip.exe` и runtime DLL:
+  `msys-2.0.dll`, `msys-gcc_s-seh-1.dll`, `msys-gmp-10.dll`,
+  `msys-isl-23.dll`, `msys-mpc-3.dll`, `msys-mpfr-6.dll`);
+- Inno Setup 6+ (`ISCC.exe`; установленный Inno Setup ищется автоматически
+  в `%LOCALAPPDATA%\Programs\Inno Setup 6` и `Program Files`);
+- PowerShell 5.1+ (скрипт совместим с Windows PowerShell).
+
+## Сборка
+
+```powershell
+cd C:\avrgc
+.\installer\build-installer.ps1
+```
+
+Если выполнение PowerShell-скриптов запрещено политикой:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\installer\build-installer.ps1
+```
+
+Результат: `installer\dist\SClang-Toolchain-0.4.1-setup.exe` и файл
+`SClang-Toolchain-0.4.1-setup.exe.sha256`.
+
+Полезные параметры:
+
+| Параметр | Назначение |
+|---|---|
+| `-Toolchain <path>` | Исходный тулчейн (по умолчанию `C:\sclang-toolchain`). |
+| `-Msys2Bin <path>` | Каталог `strip.exe` и runtime DLL (по умолчанию `C:\msys64\usr\bin`). |
+| `-StageDir <path>` | Каталог staging (по умолчанию `installer\stage`). |
+| `-OutputDir <path>` | Каталог результата (по умолчанию `installer\dist`). |
+| `-Iscc <path>` | Путь к `ISCC.exe`. |
+| `-KeepStage` | Не удалять staging-каталог после сборки. |
+| `-SkipSelfTest` | Пропустить проверочную сборку примеров. |
+
+Во время сборки выполняется self-test: staging-тулчейн собирает
+`examples\led_counter.scl` и `examples\atomic.scl` при `PATH`, в котором нет
+`C:\msys64\usr\bin`. Это проверяет переносимость, наличие runtime DLL и
+обёрток.
+
+## Файлы
+
+- `sclang-toolchain.iss` — скрипт Inno Setup (файлы, ярлыки, PATH,
+  деинсталляция, русский/английский интерфейс).
+- `build-installer.ps1` — staging, strip, упаковка, self-test, вызов ISCC.
+- `wrappers/` — шаблоны `sclang-*.cmd` и `sclang-env.cmd` без MSYS2.
+- `toolchain-README.txt` — README, который попадёт в установленный тулчейн.
+- `licenses-README.txt` — пояснение по лицензиям компонентов.
+
+## Примечания
+
+- Версия установщика — `0.4.1`, версия GCC — `16.2.0`. При изменении версии
+  обновите `#define MyAppVersion` в `sclang-toolchain.iss`, README и
+  `README.txt`.
+- Установщик требует прав администратора (запись в `C:\sclang-toolchain` по
+  умолчанию и изменение системного `PATH`). Каталог установки можно изменить
+  в мастере.
+- Если тулчейн установлен не в `C:\sclang-toolchain`, укажите этот каталог в
+  настройке `sclang.toolchainPath` VS Code-расширения.
+- Установщик не включает VS Code-расширение; оно ставится отдельно из
+  `sclang-0.4.1.vsix`.
+- Полный исходный код GCC/SClang — в репозитории
+  https://github.com/JobsonAndrew/SClang; исходники Binutils, AVR-LibC и
+  MSYS2 — в соответствующих upstream-проектах.

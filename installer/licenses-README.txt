@@ -1,0 +1,29 @@
+﻿Лицензии компонентов SClang Toolchain
+=====================================
+
+GNU Compiler Collection (GCC) 16.2.0
+  Лицензия: GNU GPLv3 (GPL-3.0.txt), с исключением для runtime-библиотек
+  (GCC-RUNTIME-EXCEPTION.txt). Дополнительно приложены GPL-2.0.txt,
+  LGPL-2.1.txt и LGPL-3.0.txt из дерева GCC.
+  Исходники: https://github.com/JobsonAndrew/SClang (SClang-форк GCC 16.2.0),
+             https://gcc.gnu.org/
+
+GNU Binutils 2.47
+  Лицензия: GNU GPLv3 (GPL-3.0.txt).
+  Исходники: https://www.gnu.org/software/binutils/
+
+AVR-LibC 2.3.2
+  Лицензия: BSD-подобная лицензия AVR-LibC (см. документацию AVR-LibC в
+  каталоге share/doc).
+  Исходники: https://www.nongnu.org/avr-libc/
+
+MSYS2 runtime (msys-2.0.dll) и библиотеки GMP, MPFR, MPC, ISL
+  msys-2.0.dll распространяется по лицензии GNU GPLv2+ с исключениями
+  Cygwin/MSYS2 (см. MSYS2-runtime-COPYING.txt).
+  GMP, MPFR, MPC, ISL распространяются под LGPL/GPL. В комплект включены
+  доступные тексты лицензий: isl-LICENSE.txt, mpfr-COPYING.txt,
+  mpfr-COPYING.LESSER.txt. Полные исходники и лицензии этих библиотек
+  доступны в upstream-проектах.
+
+Тексты лицензий приведены в этом каталоге. Полные исходные тексты
+компонентов доступны по ссылкам выше и в соответствующих upstream-проектах.

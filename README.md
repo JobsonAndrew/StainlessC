@@ -1,0 +1,109 @@
+# SClang (StainlessClang)
+
+Экспериментальный язык для микроконтроллеров AVR8, развивающий C23.
+Этот репозиторий — снапшот исходников **GCC 16.2.0** с AVR-бэкендом и
+SClang-расширениями фронтенда C.
+
+SClang — это C23 с двумя расширениями:
+
+- **методы структур** — прототип метода объявляется в `struct`, определение
+  пишется с квалификацией `Struct::method`, внутри доступен скрытый указатель
+  `self`;
+- **атомарные операторы** — `:=`, `@`, `@=`, `@op=`, `@critical` для
+  атомарного доступа к памяти с сохранением/восстановлением `SREG` на AVR8.
+
+Если не использовать новые конструкции, программа компилируется как обычный
+C23.
+
+## Пример
+
+```c
+#include <avr/io.h>
+#include <avr/interrupt.h>
+#include <stdint.h>
+
+struct Point {
+    int x;
+    int y;
+
+    int sum(void);
+    void bump(int delta);
+};
+
+int Point::sum(void)
+{
+    return self->x + self->y;
+}
+
+void Point::bump(int delta)
+{
+    self->x += delta;
+}
+
+volatile uint16_t ticks;
+
+ISR(TIMER0_COMPA_vect)
+{
+    ticks @+= 1;
+}
+
+int main(void)
+{
+    struct Point p = { .x = 2, .y = 5 };
+    p.bump(3);
+
+    @critical {
+        PORTB ^= _BV(PB0);
+    }
+
+    return p.sum();
+}
+```
+
+## Документация
+
+- [SCLANG.md](SCLANG.md) — полное описание языка, методов структур,
+  атомарных операторов и текущих ограничений реализации.
+- [SCLANG-DIFFERENCES.md](SCLANG-DIFFERENCES.md) — краткая сводка отличий от
+  обычного C, примеры и команды сборки.
+- [sclang-examples/](sclang-examples/) — примеры программ.
+- [sclang-tests/](sclang-tests/) — тесты атомарных операторов и методов.
+- [vscode-sclang/README.md](vscode-sclang/README.md) — расширение VS Code:
+  подсветка SClang, сборка одиночных файлов и многопроектная сборка по
+  `sclang.project.json`.
+
+## Состав репозитория
+
+- `gcc/` — фронтенд C с SClang-расширениями, AVR-бэкенд и остальные части
+  GCC 16.2.0;
+- `sclang-examples/`, `sclang-tests/` — примеры и тесты языка;
+- `vscode-sclang/` — исходники расширения VS Code (версия 0.4.1).
+
+## Сборка компилятора
+
+Репозиторий — снапшот дерева GCC 16.2.0; инструкции по сборке GCC находятся
+в `INSTALL/` и `gcc/doc/install.texi`. SClang-расширения включены по
+умолчанию (`-fsclang`), отключаются опцией `-fno-sclang`.
+
+Для сборки программ под AVR используется AVR-тулчейн на базе этого GCC
+(поддерживаются AVR8-устройства, включая ATmega328P и ATmega328PB). Пример:
+
+```powershell
+C:\sclang-toolchain\bin\sclang-gcc.cmd -mmcu=atmega328pb -Os app.scl -o app.elf
+C:\sclang-toolchain\bin\sclang-objcopy.cmd -O ihex app.elf app.hex
+```
+
+Готовый Windows-тулчейн в репозиторий не входит; приведённая команда
+показывает, как им пользоваться при локальной сборке.
+
+## История
+
+История репозитория начинается с импорта релизного дерева GCC 16.2.0
+(`releases/gcc-16.2.0`), поверх которого идут коммиты SClang. Полная
+история GCC-зеркала в этот репозиторий не переносилась.
+
+## Лицензия
+
+GCC распространяется под GNU GPLv3 и совместимыми лицензиями; см. файлы
+`COPYING*` в корне. Расширение VS Code распространяется под MIT — см.
+`vscode-sclang/LICENSE`.

@@ -320,9 +320,15 @@ class SclangDebugSession extends DebugSession {
                     source = new Source(path.basename(normalized), normalized);
                 }
                 const line = parseInt(frame.line, 10) || 0;
+                // SClang/AVR builds can emit local labels with control
+                // characters in their names (for example "L0\x01").  Strip
+                // them so the call stack remains readable in the client.
+                const rawName = frame.func || (frame.addr ? `0x${frame.addr}` : `frame ${level}`);
+                const frameName = rawName.replace(/[\u0000-\u001f\u007f]/g, '').trim() ||
+                    `frame ${level}`;
                 const stackFrame = new StackFrame(
                     id,
-                    frame.func || (frame.addr ? `0x${frame.addr}` : `frame ${level}`),
+                    frameName,
                     source,
                     line,
                     0

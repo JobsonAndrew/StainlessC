@@ -1,7 +1,7 @@
-# Установщик SClang Toolchain
+# Установщик StainlessC Toolchain
 
-`SClang-Toolchain-0.8.0-setup.exe` — установщик Windows для AVR8-тулчейна
-SClang (GCC 16.2.0 + Binutils 2.47 + AVR-LibC 2.3.2 + AVRDUDE 8.3 +
+`StainlessC-Toolchain-0.9.0-setup.exe` — установщик Windows для AVR8-тулчейна
+StainlessC (GCC 16.2.0 + Binutils 2.47 + AVR-LibC 2.3.2 + AVRDUDE 8.3 +
 AVR-GDB 17.2), собранный Inno Setup.
 
 ## Что делает установщик
@@ -26,14 +26,14 @@ AVR-GDB 17.2), собранный Inno Setup.
   добавляет `<установка>\bin` в **начало** системного `PATH` (чтобы runtime DLL
   тулчейна имели приоритет над возможной отдельной установкой MSYS2); при
   удалении установщик убирает только ту запись PATH, которую добавил сам.
-- По умолчанию (задача «Установить расширение SClang для VS Code») запускает
-  `code --install-extension` для встроенного `extension\sclang.vsix`, если
+- По умолчанию (задача «Установить расширение StainlessC для VS Code») запускает
+  `code --install-extension` для встроенного `extension\StainlessC.vsix`, если
   находит CLI VS Code (в `%LOCALAPPDATA%\Programs\Microsoft VS Code`, Program
   Files, `Program Files (x86)` или `PATH`; также ищется Insiders). Если VS Code
   не найден, установка продолжается, а VSIX остаётся в
-  `<установка>\extension\sclang.vsix` для ручной установки. Галочку можно
+  `<установка>\extension\StainlessC.vsix` для ручной установки. Галочку можно
   снять.
-- Создаёт ярлыки в меню «Пуск»: README, Examples, SClang Command Prompt,
+- Создаёт ярлыки в меню «Пуск»: README, Examples, StainlessC Command Prompt,
   Uninstall.
 - Умеет удаляться штатным средством Windows / Inno Setup.
 
@@ -43,7 +43,7 @@ AVR-GDB 17.2), собранный Inno Setup.
 
 - исходный тулчейн — по умолчанию `C:\sclang-toolchain`
   (`bin\avr-gcc.exe`, `libexec\gcc\avr\16.2.0\cc1.exe` и т.д.);
-- собранный VSIX расширения VS Code (`vscode-sclang\sclang-*.vsix`); по
+- собранный VSIX расширения VS Code (`vscode-sclang\StainlessC-*.vsix`); по
   умолчанию берётся самый свежий, либо путь задаётся параметром `-Vsix`;
 - готовый `avr-gdb.exe` 17.2 — по умолчанию
   `installer\vendor\gdb\avr-gdb.exe` (можно задать `-GdbExe`);
@@ -69,8 +69,8 @@ cd C:\avrgc
 powershell -NoProfile -ExecutionPolicy Bypass -File .\installer\build-installer.ps1
 ```
 
-Результат: `installer\dist\SClang-Toolchain-0.8.0-setup.exe` и файл
-`SClang-Toolchain-0.8.0-setup.exe.sha256`.
+Результат: `installer\dist\StainlessC-Toolchain-0.9.0-setup.exe` и файл
+`StainlessC-Toolchain-0.9.0-setup.exe.sha256`.
 
 Собранный установщик и его SHA-256 уже добавлены в репозиторий
 (`installer/dist/`). При пересборке они перезаписываются.
@@ -84,7 +84,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\installer\build-installer.
 | `-StageDir <path>` | Каталог staging (по умолчанию `installer\stage`). |
 | `-OutputDir <path>` | Каталог результата (по умолчанию `installer\dist`). |
 | `-Iscc <path>` | Путь к `ISCC.exe`. |
-| `-Vsix <path>` | VSIX расширения VS Code, встраиваемый в установщик (по умолчанию — самый свежий `vscode-sclang\sclang-*.vsix`). |
+| `-Vsix <path>` | VSIX расширения VS Code, встраиваемый в установщик (по умолчанию — самый свежий `vscode-sclang\StainlessC-*.vsix`). |
 | `-AvrdudeZip <path>` | Официальный архив `avrdude-v8.3-windows-x64.zip` (по умолчанию скачивается в `installer\cache`). |
 | `-GdbExe <path>` | Готовый `avr-gdb.exe` 17.2 (по умолчанию `installer\vendor\gdb\avr-gdb.exe`). |
 | `-KeepStage` | Не удалять staging-каталог после сборки. |
@@ -113,7 +113,7 @@ AVR-GDB берётся из `vendor\gdb`.
 
 ## Примечания
 
-- Версия установщика — `0.8.0`, версия GCC — `16.2.0`. При изменении версии
+- Версия установщика — `0.9.0`, версия GCC — `16.2.0`. При изменении версии
   обновите `#define MyAppVersion` в `sclang-toolchain.iss`, README и
   `README.txt`.
 - Установщик требует прав администратора (запись в `C:\sclang-toolchain` по
@@ -121,10 +121,10 @@ AVR-GDB берётся из `vendor\gdb`.
   в мастере.
 - Если тулчейн установлен не в `C:\sclang-toolchain`, укажите этот каталог в
   настройке `sclang.toolchainPath` VS Code-расширения.
-- Установщик включает `extension\sclang.vsix` и может поставить расширение в
+- Установщик включает `extension\StainlessC.vsix` и может поставить расширение в
   VS Code по галочке. Если VS Code не найден или галочка снята, VSIX остаётся
   в каталоге установки; его можно поставить вручную:
-  `code --install-extension <установка>\extension\sclang.vsix`.
-- Полный исходный код GCC/SClang — в репозитории
+  `code --install-extension <установка>\extension\StainlessC.vsix`.
+- Полный исходный код GCC/StainlessC — в репозитории
   https://github.com/JobsonAndrew/SClang; исходники Binutils, AVR-LibC и
   MSYS2 — в соответствующих upstream-проектах.

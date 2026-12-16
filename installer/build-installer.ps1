@@ -1,13 +1,13 @@
 ﻿<#
 .SYNOPSIS
-    Собирает установщик SClang AVR8 Toolchain (Inno Setup).
+    Собирает установщик StainlessC AVR8 Toolchain (Inno Setup).
 
 .DESCRIPTION
     1. Копирует тулчейн во временный stage-каталог.
     2. Убирает отладочную информацию из .exe (strip --strip-unneeded) и AVR-архивов.
     3. Добавляет runtime DLL MSYS2, обёртки sclang-*.cmd, README, лицензии, docs,
        AVRDUDE 8.3, AVR-GDB 17.2 и VSIX расширения VS Code (по умолчанию
-       последний sclang-*.vsix).
+       последний StainlessC-*.vsix).
     4. Проверяет, что stage-тулчейн собирает примеры без C:\msys64 в PATH.
     5. Компилирует Inno Setup установщик.
 
@@ -56,15 +56,18 @@ Assert-Path (Join-Path $PSScriptRoot 'sclang-toolchain.iss') 'Inno Setup script'
 if (-not $Vsix) {
     $vsixDir = Join-Path $RepoRoot 'vscode-sclang'
     if (Test-Path -LiteralPath $vsixDir) {
-        $candidates = Get-ChildItem -LiteralPath $vsixDir -File -Filter 'sclang-*.vsix' -ErrorAction SilentlyContinue |
-            Sort-Object LastWriteTime -Descending
+        $candidates = Get-ChildItem -LiteralPath $vsixDir -File -Filter 'StainlessC-*.vsix' -ErrorAction SilentlyContinue
+        if (-not $candidates) {
+            $candidates = Get-ChildItem -LiteralPath $vsixDir -File -Filter 'sclang-*.vsix' -ErrorAction SilentlyContinue
+        }
+        $candidates = $candidates | Sort-Object LastWriteTime -Descending
         if ($candidates) {
             $Vsix = $candidates[0].FullName
         }
     }
 }
 if (-not $Vsix -or -not (Test-Path -LiteralPath $Vsix)) {
-    throw 'VSIX расширения VS Code не найден. Соберите расширение (vscode-sclang\sclang-*.vsix) или укажите -Vsix <path>.'
+    throw 'VSIX расширения VS Code не найден. Соберите расширение (StainlessC-*.vsix) или укажите -Vsix <path>.'
 }
 $Vsix = [System.IO.Path]::GetFullPath($Vsix)
 Write-Host ("VSIX расширения: {0}" -f $Vsix)
@@ -223,13 +226,13 @@ Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'toolchain-README.txt') -Destina
 
 $extensionDir = Join-Path $StageDir 'extension'
 New-Item -ItemType Directory -Force -Path $extensionDir | Out-Null
-$stageVsix = Join-Path $extensionDir 'sclang.vsix'
+$stageVsix = Join-Path $extensionDir 'StainlessC.vsix'
 Copy-Item -LiteralPath $Vsix -Destination $stageVsix -Force
-Write-Host ("  VSIX расширения VS Code: {0} -> extension\sclang.vsix" -f $Vsix)
+Write-Host ("  VSIX расширения VS Code: {0} -> extension\StainlessC.vsix" -f $Vsix)
 
 $docsDir = Join-Path $StageDir 'docs'
 New-Item -ItemType Directory -Force -Path $docsDir | Out-Null
-foreach ($doc in 'SCLANG.md', 'SCLANG-DIFFERENCES.md', 'README.md') {
+foreach ($doc in 'STAINLESSC.md', 'STAINLESSC-DIFFERENCES.md', 'README.md') {
     $source = Join-Path $RepoRoot $doc
     if (Test-Path -LiteralPath $source) {
         Copy-Item -LiteralPath $source -Destination (Join-Path $docsDir $doc) -Force
@@ -327,7 +330,7 @@ if ($LASTEXITCODE -ne 0) {
     throw "ISCC завершился с ошибкой (код $LASTEXITCODE)."
 }
 
-$installer = Get-ChildItem -LiteralPath $OutputDir -File -Filter 'SClang-Toolchain-*-setup.exe' |
+$installer = Get-ChildItem -LiteralPath $OutputDir -File -Filter 'StainlessC-Toolchain-*-setup.exe' |
     Sort-Object LastWriteTime -Descending | Select-Object -First 1
 if (-not $installer) {
     throw 'ISCC не создал установщик.'

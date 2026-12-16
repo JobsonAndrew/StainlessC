@@ -1,4 +1,4 @@
-/* SClang example for ATmega328PB: a struct method and PORTE.  */
+/* StainlessC example for ATmega328PB: a struct method and PORTE.  */
 
 #include <avr/io.h>
 

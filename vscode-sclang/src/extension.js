@@ -137,7 +137,7 @@ function applyDiagnostics(result, sourceDir) {
             item.message,
             severity
         );
-        diagnostic.source = 'SClang';
+        diagnostic.source = 'StainlessC';
         const existing = byFile.get(item.file) || [];
         existing.push(diagnostic);
         byFile.set(item.file, existing);
@@ -162,20 +162,20 @@ function updateStatusBars() {
     const mcu = config.get('mcu') || 'atmega328pb';
 
     mcuStatusBar.text = `$(circuit-board) ${mcu}`;
-    mcuStatusBar.tooltip = `SClang: MCU ${mcu} (click to change)`;
+    mcuStatusBar.tooltip = `StainlessC: MCU ${mcu} (click to change)`;
     mcuStatusBar.command = 'sclang.selectMcu';
     mcuStatusBar.show();
 
     if (activeUri && isBuildable(activeUri)) {
         buildStatusBar.text = '$(play) Build';
-        buildStatusBar.tooltip = 'SClang: build active file (Ctrl+Alt+B)';
+        buildStatusBar.tooltip = 'StainlessC: build active file (Ctrl+Alt+B)';
         buildStatusBar.command = 'sclang.buildActive';
         buildStatusBar.show();
         const programmer = String(config.get('programmer') || '').trim();
         flashStatusBar.text = '$(zap) Flash';
         flashStatusBar.tooltip = programmer
-            ? `SClang: build and flash (programmer: ${programmer})`
-            : 'SClang: build and flash';
+            ? `StainlessC: build and flash (programmer: ${programmer})`
+            : 'StainlessC: build and flash';
         flashStatusBar.command = 'sclang.flash';
         flashStatusBar.show();
     } else {
@@ -202,7 +202,7 @@ function showSettingsAction() {
 
 async function reportMissingTool(toolPath, setting) {
     const action = await vscode.window.showErrorMessage(
-        `SClang: tool not found: ${toolPath}. Check the "${setting}" setting.`,
+        `StainlessC: tool not found: ${toolPath}. Check the "${setting}" setting.`,
         showSettingsAction()
     );
     if (action === showSettingsAction()) {
@@ -213,18 +213,18 @@ async function reportMissingTool(toolPath, setting) {
 async function buildActive(argument, options) {
     const debug = Boolean(options && options.debug);
     if (isBuilding) {
-        vscode.window.showInformationMessage('SClang: a build is already running.');
+        vscode.window.showInformationMessage('StainlessC: a build is already running.');
         return;
     }
     if (isFlashing) {
-        vscode.window.showInformationMessage('SClang: flashing is already running.');
+        vscode.window.showInformationMessage('StainlessC: flashing is already running.');
         return;
     }
 
     const sourceUri = resolveSourceUri(argument);
     if (!sourceUri || !isBuildable(sourceUri)) {
         vscode.window.showErrorMessage(
-            'SClang: open a .c, .scl or .sclang source file first.'
+            'StainlessC: open a .c, .scl or .sclang source file first.'
         );
         return;
     }
@@ -280,14 +280,14 @@ async function buildActive(argument, options) {
         fs.mkdirSync(outputs.outDir, { recursive: true });
     } catch (error) {
         vscode.window.showErrorMessage(
-            `SClang: cannot create output directory ${outputs.outDir}: ${error.message}`
+            `StainlessC: cannot create output directory ${outputs.outDir}: ${error.message}`
         );
         return;
     }
 
     outputChannel.clear();
     outputChannel.appendLine(
-        `[SClang] ${path.basename(sourcePath)} -> ${mcu} (${optimization})`
+        `[StainlessC] ${path.basename(sourcePath)} -> ${mcu} (${optimization})`
     );
 
     diagnosticsCollection.clear();
@@ -296,7 +296,7 @@ async function buildActive(argument, options) {
         await vscode.window.withProgress(
             {
                 location: vscode.ProgressLocation.Notification,
-                title: `SClang: ${path.basename(sourcePath)} (${mcu})`,
+                title: `StainlessC: ${path.basename(sourcePath)} (${mcu})`,
                 cancellable: false
             },
             async progress => {
@@ -324,7 +324,7 @@ async function buildActive(argument, options) {
 
                 if (compileResult.spawnError) {
                     const action = await vscode.window.showErrorMessage(
-                        `SClang: cannot start ${compilerPath}: ${compileResult.spawnError.message}`,
+                        `StainlessC: cannot start ${compilerPath}: ${compileResult.spawnError.message}`,
                         showSettingsAction()
                     );
                     if (action === showSettingsAction()) {
@@ -338,7 +338,7 @@ async function buildActive(argument, options) {
                 if (compileResult.code !== 0) {
                     outputChannel.show(true);
                     vscode.window.showErrorMessage(
-                        'SClang: build failed. See Problems and the SClang output channel.'
+                        'StainlessC: build failed. See Problems and the StainlessC output channel.'
                     );
                     return;
                 }
@@ -361,7 +361,7 @@ async function buildActive(argument, options) {
                     logProcessOutput(objcopyResult);
                     if (objcopyResult.spawnError) {
                         const action = await vscode.window.showErrorMessage(
-                            `SClang: cannot start ${objcopyPath}: ${objcopyResult.spawnError.message}`,
+                            `StainlessC: cannot start ${objcopyPath}: ${objcopyResult.spawnError.message}`,
                             showSettingsAction()
                         );
                         if (action === showSettingsAction()) {
@@ -375,22 +375,22 @@ async function buildActive(argument, options) {
                     if (objcopyResult.code !== 0) {
                         outputChannel.show(true);
                         vscode.window.showErrorMessage(
-                            'SClang: avr-objcopy failed. See the SClang output channel.'
+                            'StainlessC: avr-objcopy failed. See the StainlessC output channel.'
                         );
                         return;
                     }
                 }
 
-                outputChannel.appendLine(`[SClang] ELF: ${outputs.elfPath}`);
+                outputChannel.appendLine(`[StainlessC] ELF: ${outputs.elfPath}`);
                 if (generateHex) {
-                    outputChannel.appendLine(`[SClang] HEX: ${outputs.hexPath}`);
+                    outputChannel.appendLine(`[StainlessC] HEX: ${outputs.hexPath}`);
                 }
-                outputChannel.appendLine('[SClang] Build finished.');
+                outputChannel.appendLine('[StainlessC] Build finished.');
 
                 const actions = generateHex ? ['Open HEX'] : [];
                 vscode.window
                     .showInformationMessage(
-                        `SClang: build finished — ${path.basename(sourcePath)} (${mcu})`,
+                        `StainlessC: build finished — ${path.basename(sourcePath)} (${mcu})`,
                         ...actions
                     )
                     .then(async action => {
@@ -404,7 +404,7 @@ async function buildActive(argument, options) {
                                 });
                             } catch (error) {
                                 vscode.window.showErrorMessage(
-                                    `SClang: cannot open ${outputs.hexPath}: ${error.message}`
+                                    `StainlessC: cannot open ${outputs.hexPath}: ${error.message}`
                                 );
                             }
                         }
@@ -420,7 +420,7 @@ async function buildDebug(argument) {
     const sourceUri = resolveSourceUri(argument);
     if (!sourceUri || !isBuildable(sourceUri)) {
         vscode.window.showErrorMessage(
-            'SClang: open a .c, .scl or .sclang source file first.'
+            'StainlessC: open a .c, .scl or .sclang source file first.'
         );
         return;
     }
@@ -578,7 +578,7 @@ async function selectProgrammer(argument) {
     const picked = await pickProgrammer(sourceUri);
     if (picked) {
         vscode.window.showInformationMessage(
-            `SClang: programmer set to ${picked.programmer}` +
+            `StainlessC: programmer set to ${picked.programmer}` +
             (picked.port ? ` (port ${picked.port})` : '') + '.'
         );
     }
@@ -586,11 +586,11 @@ async function selectProgrammer(argument) {
 
 async function flashTarget(target) {
     if (isBuilding) {
-        vscode.window.showInformationMessage('SClang: a build is already running.');
+        vscode.window.showInformationMessage('StainlessC: a build is already running.');
         return;
     }
     if (isFlashing) {
-        vscode.window.showInformationMessage('SClang: flashing is already running.');
+        vscode.window.showInformationMessage('StainlessC: flashing is already running.');
         return;
     }
     isFlashing = true;
@@ -607,7 +607,7 @@ async function flashTarget(target) {
         );
         if (!avrdudePath || !fs.existsSync(avrdudePath)) {
             const action = await vscode.window.showErrorMessage(
-                'SClang: avrdude not found. Install the SClang toolchain 0.6.0+ or set sclang.avrdudePath.',
+                'StainlessC: avrdude not found. Install the StainlessC toolchain 0.6.0+ or set sclang.avrdudePath.',
                 'Open Settings'
             );
             if (action === 'Open Settings') {
@@ -621,12 +621,12 @@ async function flashTarget(target) {
         const partOverride = String(config.get('avrdudePart') || '').trim();
         const part = partOverride || avrdude.avrdudePartForMcu(target.mcu);
         if (!part) {
-            vscode.window.showErrorMessage('SClang: cannot determine AVRDUDE part from sclang.mcu.');
+            vscode.window.showErrorMessage('StainlessC: cannot determine AVRDUDE part from sclang.mcu.');
             return;
         }
         if (!fs.existsSync(target.hexPath)) {
             vscode.window.showErrorMessage(
-                `SClang: HEX not found: ${target.hexPath}. Build the file or project first.`
+                `StainlessC: HEX not found: ${target.hexPath}. Build the file or project first.`
             );
             return;
         }
@@ -643,14 +643,14 @@ async function flashTarget(target) {
                 extraArgs: config.get('avrdudeExtraArgs') || []
             });
         } catch (error) {
-            vscode.window.showErrorMessage(`SClang: ${error.message}`);
+            vscode.window.showErrorMessage(`StainlessC: ${error.message}`);
             return;
         }
         const environment = compiler.buildEnvironment(
             String(config.get('toolchainPath') || '').trim(),
             String(config.get('msys2BinPath') || '').trim()
         );
-        outputChannel.appendLine(`[SClang Flash] ${formatCommand(avrdudePath, args)}`);
+        outputChannel.appendLine(`[StainlessC Flash] ${formatCommand(avrdudePath, args)}`);
         const result = await compiler.runProcess(
             avrdudePath,
             args,
@@ -659,19 +659,19 @@ async function flashTarget(target) {
         logProcessOutput(result);
         if (result.spawnError) {
             vscode.window.showErrorMessage(
-                `SClang: cannot start ${avrdudePath}: ${result.spawnError.message}`
+                `StainlessC: cannot start ${avrdudePath}: ${result.spawnError.message}`
             );
             return;
         }
         if (result.code !== 0) {
             outputChannel.show(true);
             vscode.window.showErrorMessage(
-                'SClang: flash failed. See the SClang output channel.'
+                'StainlessC: flash failed. See the StainlessC output channel.'
             );
             return;
         }
         vscode.window.showInformationMessage(
-            `SClang: flash complete (${part} via ${flashSettings.programmer}).`
+            `StainlessC: flash complete (${part} via ${flashSettings.programmer}).`
         );
     } finally {
         isFlashing = false;
@@ -680,23 +680,23 @@ async function flashTarget(target) {
 
 async function buildAndFlash(argument) {
     if (isBuilding) {
-        vscode.window.showInformationMessage('SClang: a build is already running.');
+        vscode.window.showInformationMessage('StainlessC: a build is already running.');
         return;
     }
     if (isFlashing) {
-        vscode.window.showInformationMessage('SClang: flashing is already running.');
+        vscode.window.showInformationMessage('StainlessC: flashing is already running.');
         return;
     }
     const sourceUri = resolveSourceUri(argument);
     if (!sourceUri || !isBuildable(sourceUri)) {
         vscode.window.showErrorMessage(
-            'SClang: open a .c, .scl or .sclang source file first.'
+            'StainlessC: open a .c, .scl or .sclang source file first.'
         );
         return;
     }
     const target = resolveFlashTarget(sourceUri);
     if (!target) {
-        vscode.window.showErrorMessage('SClang: cannot resolve the HEX target.');
+        vscode.window.showErrorMessage('StainlessC: cannot resolve the HEX target.');
         return;
     }
     const previousMtime = fs.existsSync(target.hexPath)
@@ -712,7 +712,7 @@ async function buildAndFlash(argument) {
         : 0;
     if (!currentMtime || currentMtime <= previousMtime) {
         vscode.window.showErrorMessage(
-            'SClang: build did not produce a fresh HEX; flashing cancelled.'
+            'StainlessC: build did not produce a fresh HEX; flashing cancelled.'
         );
         return;
     }
@@ -721,28 +721,28 @@ async function buildAndFlash(argument) {
 
 async function flashHex(argument) {
     if (isBuilding) {
-        vscode.window.showInformationMessage('SClang: a build is already running.');
+        vscode.window.showInformationMessage('StainlessC: a build is already running.');
         return;
     }
     if (isFlashing) {
-        vscode.window.showInformationMessage('SClang: flashing is already running.');
+        vscode.window.showInformationMessage('StainlessC: flashing is already running.');
         return;
     }
     const sourceUri = resolveSourceUri(argument);
     if (!sourceUri || !isBuildable(sourceUri)) {
         vscode.window.showErrorMessage(
-            'SClang: open a .c, .scl or .sclang source file first.'
+            'StainlessC: open a .c, .scl or .sclang source file first.'
         );
         return;
     }
     const target = resolveFlashTarget(sourceUri);
     if (!target) {
-        vscode.window.showErrorMessage('SClang: cannot resolve the HEX target.');
+        vscode.window.showErrorMessage('StainlessC: cannot resolve the HEX target.');
         return;
     }
     if (!fs.existsSync(target.hexPath)) {
         vscode.window.showErrorMessage(
-            `SClang: HEX not found: ${target.hexPath}. Run Build first.`
+            `StainlessC: HEX not found: ${target.hexPath}. Run Build first.`
         );
         return;
     }
@@ -752,11 +752,11 @@ async function flashHex(argument) {
 async function buildProject(argument, options) {
     const debug = Boolean(options && options.debug);
     if (isBuilding) {
-        vscode.window.showInformationMessage('SClang: a build is already running.');
+        vscode.window.showInformationMessage('StainlessC: a build is already running.');
         return;
     }
     if (isFlashing) {
-        vscode.window.showInformationMessage('SClang: flashing is already running.');
+        vscode.window.showInformationMessage('StainlessC: flashing is already running.');
         return;
     }
 
@@ -776,7 +776,7 @@ async function buildProject(argument, options) {
     }
     if (!startDirectory) {
         vscode.window.showErrorMessage(
-            'SClang: open a project folder or a source file first.'
+            'StainlessC: open a project folder or a source file first.'
         );
         return;
     }
@@ -792,7 +792,7 @@ async function buildProject(argument, options) {
     );
     if (!manifestPath) {
         vscode.window.showErrorMessage(
-            `SClang: ${projectFileName} not found for ${startDirectory}.`
+            `StainlessC: ${projectFileName} not found for ${startDirectory}.`
         );
         return;
     }
@@ -801,7 +801,7 @@ async function buildProject(argument, options) {
     try {
         manifest = project.loadManifest(manifestPath);
     } catch (error) {
-        vscode.window.showErrorMessage(`SClang: ${error.message}`);
+        vscode.window.showErrorMessage(`StainlessC: ${error.message}`);
         return;
     }
 
@@ -849,7 +849,7 @@ async function buildProject(argument, options) {
     try {
         sources = project.expandSources(projectDirectory, manifest.sources);
     } catch (error) {
-        vscode.window.showErrorMessage(`SClang: ${error.message}`);
+        vscode.window.showErrorMessage(`StainlessC: ${error.message}`);
         return;
     }
 
@@ -871,16 +871,16 @@ async function buildProject(argument, options) {
         fs.mkdirSync(outDir, { recursive: true });
     } catch (error) {
         vscode.window.showErrorMessage(
-            `SClang: cannot create output directory ${outDir}: ${error.message}`
+            `StainlessC: cannot create output directory ${outDir}: ${error.message}`
         );
         return;
     }
 
     outputChannel.clear();
     outputChannel.appendLine(
-        `[SClang] project ${manifest.name}: ${sources.length} source(s) -> ${mcu} (${optimization})`
+        `[StainlessC] project ${manifest.name}: ${sources.length} source(s) -> ${mcu} (${optimization})`
     );
-    outputChannel.appendLine(`[SClang] project file: ${manifestPath}`);
+    outputChannel.appendLine(`[StainlessC] project file: ${manifestPath}`);
 
     diagnosticsCollection.clear();
     isBuilding = true;
@@ -888,7 +888,7 @@ async function buildProject(argument, options) {
         await vscode.window.withProgress(
             {
                 location: vscode.ProgressLocation.Notification,
-                title: `SClang: ${manifest.name} (${mcu})`,
+                title: `StainlessC: ${manifest.name} (${mcu})`,
                 cancellable: false
             },
             async progress => {
@@ -911,7 +911,7 @@ async function buildProject(argument, options) {
                     } catch (error) {
                         failure = true;
                         outputChannel.appendLine(
-                            `[SClang] cannot create ${objectPath}: ${error.message}`
+                            `[StainlessC] cannot create ${objectPath}: ${error.message}`
                         );
                         break;
                     }
@@ -949,7 +949,7 @@ async function buildProject(argument, options) {
                 applyDiagnostics(compileOutput, projectDirectory);
                 if (spawnError) {
                     await vscode.window.showErrorMessage(
-                        `SClang: cannot start ${compilerPath}: ${spawnError.message}`,
+                        `StainlessC: cannot start ${compilerPath}: ${spawnError.message}`,
                         showSettingsAction()
                     );
                     return;
@@ -957,7 +957,7 @@ async function buildProject(argument, options) {
                 if (failure) {
                     outputChannel.show(true);
                     vscode.window.showErrorMessage(
-                        'SClang: project build failed. See Problems and the SClang output channel.'
+                        'StainlessC: project build failed. See Problems and the StainlessC output channel.'
                     );
                     return;
                 }
@@ -979,7 +979,7 @@ async function buildProject(argument, options) {
                 logProcessOutput(linkResult);
                 if (linkResult.spawnError) {
                     await vscode.window.showErrorMessage(
-                        `SClang: cannot start ${compilerPath}: ${linkResult.spawnError.message}`,
+                        `StainlessC: cannot start ${compilerPath}: ${linkResult.spawnError.message}`,
                         showSettingsAction()
                     );
                     return;
@@ -988,7 +988,7 @@ async function buildProject(argument, options) {
                     applyDiagnostics(linkResult, projectDirectory);
                     outputChannel.show(true);
                     vscode.window.showErrorMessage(
-                        'SClang: project link failed. See the SClang output channel.'
+                        'StainlessC: project link failed. See the StainlessC output channel.'
                     );
                     return;
                 }
@@ -1009,7 +1009,7 @@ async function buildProject(argument, options) {
                     logProcessOutput(objcopyResult);
                     if (objcopyResult.spawnError) {
                         await vscode.window.showErrorMessage(
-                            `SClang: cannot start ${objcopyPath}: ${objcopyResult.spawnError.message}`,
+                            `StainlessC: cannot start ${objcopyPath}: ${objcopyResult.spawnError.message}`,
                             showSettingsAction()
                         );
                         return;
@@ -1017,22 +1017,22 @@ async function buildProject(argument, options) {
                     if (objcopyResult.code !== 0) {
                         outputChannel.show(true);
                         vscode.window.showErrorMessage(
-                            'SClang: avr-objcopy failed. See the SClang output channel.'
+                            'StainlessC: avr-objcopy failed. See the StainlessC output channel.'
                         );
                         return;
                     }
                 }
 
-                outputChannel.appendLine(`[SClang] ELF: ${elfPath}`);
+                outputChannel.appendLine(`[StainlessC] ELF: ${elfPath}`);
                 if (generateHex) {
-                    outputChannel.appendLine(`[SClang] HEX: ${hexPath}`);
+                    outputChannel.appendLine(`[StainlessC] HEX: ${hexPath}`);
                 }
-                outputChannel.appendLine('[SClang] Project build finished.');
+                outputChannel.appendLine('[StainlessC] Project build finished.');
 
                 const actions = generateHex ? ['Open HEX'] : [];
                 vscode.window
                     .showInformationMessage(
-                        `SClang: project build finished — ${manifest.name} (${mcu})`,
+                        `StainlessC: project build finished — ${manifest.name} (${mcu})`,
                         ...actions
                     )
                     .then(async action => {
@@ -1046,7 +1046,7 @@ async function buildProject(argument, options) {
                                 });
                             } catch (error) {
                                 vscode.window.showErrorMessage(
-                                    `SClang: cannot open ${hexPath}: ${error.message}`
+                                    `StainlessC: cannot open ${hexPath}: ${error.message}`
                                 );
                             }
                         }
@@ -1126,7 +1126,7 @@ async function createProject() {
         canSelectFolders: true,
         canSelectMany: false,
         openLabel: 'Select Parent Folder',
-        title: 'SClang: Select Parent Folder for New Project'
+        title: 'StainlessC: Select Parent Folder for New Project'
     });
     if (!parentSelection || parentSelection.length === 0) {
         return;
@@ -1143,7 +1143,7 @@ async function createProject() {
     const projectName = name.trim();
     const nameError = projectNameError(projectName, parentDirectory);
     if (nameError) {
-        vscode.window.showErrorMessage(`SClang: ${nameError}`);
+        vscode.window.showErrorMessage(`StainlessC: ${nameError}`);
         return;
     }
     const projectDirectory = path.join(parentDirectory, projectName);
@@ -1187,13 +1187,13 @@ async function createProject() {
             }
         }
         vscode.window.showErrorMessage(
-            `SClang: cannot create project: ${error.message}`
+            `StainlessC: cannot create project: ${error.message}`
         );
         return;
     }
 
     const action = await vscode.window.showInformationMessage(
-        `SClang: project "${projectName}" created at ${projectDirectory}`,
+        `StainlessC: project "${projectName}" created at ${projectDirectory}`,
         'Open Project',
         'Open main.scl'
     );
@@ -1211,7 +1211,7 @@ async function createProject() {
             await vscode.window.showTextDocument(document);
         } catch (error) {
             vscode.window.showErrorMessage(
-                `SClang: cannot open main.scl: ${error.message}`
+                `StainlessC: cannot open main.scl: ${error.message}`
             );
         }
     }
@@ -1221,7 +1221,7 @@ async function cleanOutput(argument) {
     const sourceUri = resolveSourceUri(argument);
     if (!sourceUri || !isBuildable(sourceUri)) {
         vscode.window.showErrorMessage(
-            'SClang: open a .c, .scl or .sclang source file first.'
+            'StainlessC: open a .c, .scl or .sclang source file first.'
         );
         return;
     }
@@ -1242,7 +1242,7 @@ async function cleanOutput(argument) {
                 removed++;
             } catch (error) {
                 vscode.window.showErrorMessage(
-                    `SClang: cannot remove ${file}: ${error.message}`
+                    `StainlessC: cannot remove ${file}: ${error.message}`
                 );
                 return;
             }
@@ -1250,10 +1250,10 @@ async function cleanOutput(argument) {
     }
     if (removed > 0) {
         vscode.window.showInformationMessage(
-            `SClang: removed ${removed} build output file(s).`
+            `StainlessC: removed ${removed} build output file(s).`
         );
     } else {
-        vscode.window.showInformationMessage('SClang: nothing to clean.');
+        vscode.window.showInformationMessage('StainlessC: nothing to clean.');
     }
 }
 
@@ -1283,13 +1283,13 @@ function startLanguageServer(context) {
     };
     languageClient = new LanguageClient(
         'sclang',
-        'SClang Language Server',
+        'StainlessC Language Server',
         serverOptions,
         clientOptions
     );
     context.subscriptions.push(languageClient);
     languageClient.start().catch(error => {
-        outputChannel.appendLine(`[SClang LSP] ${error && error.stack ? error.stack : error}`);
+        outputChannel.appendLine(`[StainlessC LSP] ${error && error.stack ? error.stack : error}`);
     });
 }
 
@@ -1348,14 +1348,14 @@ class SclangDebugConfigurationProvider {
             {
                 type: 'sclang',
                 request: 'launch',
-                name: 'SClang: AVR-GDB Simulator',
+                name: 'StainlessC: AVR-GDB Simulator',
                 target: 'simulator',
                 stopAtEntry: true
             },
             {
                 type: 'sclang',
                 request: 'launch',
-                name: 'SClang: AVR-GDB Remote',
+                name: 'StainlessC: AVR-GDB Remote',
                 target: 'remote',
                 remote: 'localhost:1234',
                 stopAtEntry: true
@@ -1371,7 +1371,7 @@ class SclangDebugConfigurationProvider {
         if (!config.type && !config.request && !config.name) {
             config.type = 'sclang';
             config.request = 'launch';
-            config.name = 'SClang: Debug Active File';
+            config.name = 'StainlessC: Debug Active File';
             config.target = 'simulator';
             config.stopAtEntry = true;
         }
@@ -1425,7 +1425,7 @@ class SclangDebugAdapterFactory {
 }
 
 function activate(context) {
-    outputChannel = vscode.window.createOutputChannel('SClang');
+    outputChannel = vscode.window.createOutputChannel('StainlessC');
     diagnosticsCollection = vscode.languages.createDiagnosticCollection('sclang');
 
     mcuStatusBar = vscode.window.createStatusBarItem(
@@ -1437,7 +1437,7 @@ function activate(context) {
         99
     );
     flashStatusBar.text = '$(zap) Flash';
-    flashStatusBar.tooltip = 'SClang: build and flash';
+    flashStatusBar.tooltip = 'StainlessC: build and flash';
     flashStatusBar.command = 'sclang.flash';
     buildStatusBar = vscode.window.createStatusBarItem(
         vscode.StatusBarAlignment.Right,
@@ -1448,7 +1448,7 @@ function activate(context) {
         102
     );
     projectStatusBar.text = '$(rocket) Project';
-    projectStatusBar.tooltip = 'SClang: build project (sclang.project.json)';
+    projectStatusBar.tooltip = 'StainlessC: build project (sclang.project.json)';
     projectStatusBar.command = 'sclang.buildProject';
 
     context.subscriptions.push(

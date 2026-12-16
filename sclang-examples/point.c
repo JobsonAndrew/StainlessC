@@ -1,4 +1,4 @@
-/* SClang example: methods declared in a struct.  */
+/* StainlessC example: methods declared in a struct.  */
 
 struct Point {
     int x;

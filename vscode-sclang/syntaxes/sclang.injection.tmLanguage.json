@@ -1,5 +1,5 @@
 {
-  "name": "SClang C/C++ injection",
+  "name": "StainlessC C/C++ injection",
   "scopeName": "source.sclang.injection",
   "injectionSelector": "L:source.sclang - string - comment, L:source.c - string - comment, L:source.cpp - string - comment",
   "patterns": [

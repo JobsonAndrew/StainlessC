@@ -72,5 +72,5 @@ stamp-*
 /isl*
 /gettext*
 
-# SClang example build output
+# StainlessC example build output
 sclang-examples/build/

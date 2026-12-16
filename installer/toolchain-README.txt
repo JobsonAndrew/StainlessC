@@ -1,10 +1,10 @@
-SClang AVR8 toolchain
+StainlessC AVR8 toolchain
 =====================
 
-Версия: 0.8.0 (GCC 16.2.0 + SClang + AVRDUDE 8.3 + AVR-GDB 17.2)
+Версия: 0.9.0 (GCC 16.2.0 + StainlessC + AVRDUDE 8.3 + AVR-GDB 17.2)
 
 Состав:
-  - GCC 16.2.0 (C frontend SClang, target avr)
+  - GCC 16.2.0 (C frontend StainlessC, target avr)
   - GNU Binutils 2.47 (avr-as, avr-ld, avr-objcopy, avr-size, ...)
   - AVR-LibC 2.3.2 (заголовки и библиотеки для AVR8)
   - AVRDUDE 8.3 (avrdude.exe и avrdude.conf, прошивка AVR-контроллеров)
@@ -41,7 +41,7 @@ SClang AVR8 toolchain
   call <каталог установки>\sclang-env.cmd
 
 после чего доступны avr-gcc, avr-as, avr-ld, avr-objcopy и другие команды.
-В ярлыке «SClang Command Prompt» это делается автоматически.
+В ярлыке «StainlessC Command Prompt» это делается автоматически.
 
 Заголовки подключаются как обычно:
 
@@ -49,15 +49,15 @@ SClang AVR8 toolchain
 
 Каталог заголовков: <каталог установки>\avr\include
 
-SClang
+StainlessC
 ------
 
-SClang-методы структур включены по умолчанию; отключаются опцией -fno-sclang.
+StainlessC-методы структур включены по умолчанию; отключаются опцией -fno-sclang.
 Методы также можно включить явно опцией -fsclang.
 Внутри метода указатель на текущий объект называется self (например,
 self->value). Прежнее имя this больше не поддерживается.
 
-Атомарные операторы SClang (входят в -fsclang):
+Атомарные операторы StainlessC (входят в -fsclang):
   :=        атомарная запись
   @expr     атомарное чтение
   lhs @= rhs  атомарное чтение rhs с обычной записью в lhs
@@ -68,7 +68,7 @@ self->value). Прежнее имя this больше не поддержива�
 (отключается -Wno-sclang-atomic-size).
 
 Исходники можно сохранять с расширениями .scl и .sclang: компилятор
-распознаёт их как C. Пример на SClang: examples\led_counter.scl.
+распознаёт их как C. Пример на StainlessC: examples\led_counter.scl.
 Пример атомарных операторов: examples\atomic.scl.
 Пример с таймером и атомарным счётчиком: examples\timer_ticks.scl.
 
@@ -89,7 +89,7 @@ self->value). Прежнее имя this больше не поддержива�
 
   avrdude -p m328pb -c arduino -P COM3 -b 115200 -U flash:w:app.hex:i
 
-Расширение SClang для VS Code умеет собирать HEX и прошивать контроллер
+Расширение StainlessC для VS Code умеет собирать HEX и прошивать контроллер
 через AVRDUDE (команды Build and Flash / Flash HEX); программатор и порт
 задаются в настройках расширения или выбираются при первом запуске.
 
@@ -103,7 +103,7 @@ self->value). Прежнее имя this больше не поддержива�
 
 В комплект входит AVR-GDB 17.2 (bin\avr-gdb.exe). Он поддерживает симулятор
 AVR (target sim) и удалённые цели (target remote), а также DWARF4/DWARF5.
-Расширение SClang для VS Code запускает GDB автоматически. При желании можно
+Расширение StainlessC для VS Code запускает GDB автоматически. При желании можно
 использовать внешний avr-gdb (Atmel Studio/Microchip XC8 или новую сборку GNU
 GDB), указав его в настройке sclang.gdbPath. Отладочная информация библиотек
 из libgcc.a удалена, поэтому старый AVR-GDB 7.8 также корректно читает DWARF
@@ -112,20 +112,20 @@ GDB), указав его в настройке sclang.gdbPath. Отладочн
 Расширение VS Code
 ------------------
 
-В каталоге extension находится VSIX-файл расширения SClang для VS Code.
+В каталоге extension находится VSIX-файл расширения StainlessC для VS Code.
 Установщик может поставить его автоматически, если при установке была
-отмечена задача «Установить расширение SClang для VS Code» и найден CLI
+отмечена задача «Установить расширение StainlessC для VS Code» и найден CLI
 VS Code. Если расширение не установилось (VS Code не найден, галочка снята
 или установка запускалась вручную), выполните:
 
-  code --install-extension <каталог установки>\extension\sclang.vsix
+  code --install-extension <каталог установки>\extension\StainlessC.vsix
 
 После установки перезапустите VS Code.
 
 Документация находится в каталоге docs:
-  docs\SCLANG.md
-  docs\SCLANG-DIFFERENCES.md
+  docs\STAINLESSC.md
+  docs\STAINLESSC-DIFFERENCES.md
 
 Лицензии компонентов — в каталоге licenses.
 
-Проект SClang: https://github.com/JobsonAndrew/SClang
+Проект StainlessC: https://github.com/JobsonAndrew/SClang

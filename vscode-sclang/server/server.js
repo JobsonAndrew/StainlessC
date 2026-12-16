@@ -122,7 +122,7 @@ function findProjectInfo(filePath, settings) {
                 workspaceRoot
             };
         } catch (error) {
-            connection.console.warn(`SClang: cannot load ${manifestPath}: ${error.message}`);
+            connection.console.warn(`StainlessC: cannot load ${manifestPath}: ${error.message}`);
         }
     }
     return {
@@ -147,7 +147,7 @@ function getIndexForDocument(document, settings) {
         const scanned = index.scan();
         if (scanned >= MAX_FILES) {
             connection.console.warn(
-                `SClang: indexed ${scanned} files under ${info.rootDirectory} (limit ${MAX_FILES}).`
+                `StainlessC: indexed ${scanned} files under ${info.rootDirectory} (limit ${MAX_FILES}).`
             );
         }
         for (const openDocument of documents.all()) {
@@ -534,7 +534,7 @@ function diagnosticFromParseItem(item) {
             : item.severity === 'note'
                 ? DiagnosticSeverity.Information
                 : DiagnosticSeverity.Error,
-        source: 'SClang',
+        source: 'StainlessC',
         message: item.message
     };
 }
@@ -617,7 +617,7 @@ async function validateDocument(document, generation) {
     }
     if (result.spawnError) {
         connection.console.error(
-            `SClang: cannot start ${compilerPath}: ${result.spawnError.message}`
+            `StainlessC: cannot start ${compilerPath}: ${result.spawnError.message}`
         );
         clearDocumentDiagnostics(document.uri);
         return;
@@ -663,7 +663,7 @@ function scheduleValidation(document, delay) {
     state.timer = setTimeout(() => {
         state.timer = undefined;
         validateDocument(document, generation).catch(error => {
-            connection.console.error(`SClang: validation failed: ${error.message}`);
+            connection.console.error(`StainlessC: validation failed: ${error.message}`);
         });
     }, typeof delay === 'number' ? delay : 400);
 }
@@ -703,14 +703,14 @@ connection.onInitialize(params => {
             }
         },
         serverInfo: {
-            name: 'sclang-language-server',
-            version: '0.5.0'
+            name: 'stainlessc-language-server',
+            version: '0.9.0'
         }
     };
 });
 
 connection.onInitialized(() => {
-    connection.console.info('SClang language server started.');
+    connection.console.info('StainlessC language server started.');
 });
 
 connection.onDidChangeConfiguration(() => {

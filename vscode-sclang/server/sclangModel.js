@@ -1,7 +1,7 @@
 'use strict';
 
 /*
- * Lightweight lexical model for SClang/C sources.
+ * Lightweight lexical model for StainlessC/C sources.
  *
  * This is intentionally not a full C parser. It extracts the parts needed for
  * editor features: structs with their fields and method declarations,

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
-# SClang atomic operator tests.
-# Requires an AVR SClang toolchain with the atomic operators enabled.
+# StainlessC atomic operator tests.
+# Requires an AVR StainlessC toolchain with the atomic operators enabled.
 # Run with: bash sclang-tests/atomic/run-tests.sh
 #
 # AVR_GCC may point to an avr-gcc executable; otherwise avr-gcc is used
@@ -127,4 +127,4 @@ if "$AVR_GCC" -mmcu=atmega328pb -Os -fno-sclang -S "$ROOT/ok.scl" \
   fail "ok.scl compiled with -fno-sclang"
 fi
 
-echo "All SClang atomic operator tests passed."
+echo "All StainlessC atomic operator tests passed."

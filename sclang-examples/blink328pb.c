@@ -1,4 +1,4 @@
-/* SClang example: ATmega328PB-only PORTE, using AVR-LibC headers.  */
+/* StainlessC example: ATmega328PB-only PORTE, using AVR-LibC headers.  */
 
 #include <avr/io.h>
 

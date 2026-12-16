@@ -4,7 +4,7 @@
 
 `syntaxes/sclang.tmLanguage.json` is derived from `c.tmLanguage.json` from the
 built-in `cpp` extension of Visual Studio Code 1.148.0. The grammar was
-extended with SClang rules (`self`, `Type::method`, and the SClang atomic
+extended with StainlessC rules (`self`, `Type::method`, and the StainlessC atomic
 operator rules).
 
 `language-configuration.json` is based on the language configuration shipped

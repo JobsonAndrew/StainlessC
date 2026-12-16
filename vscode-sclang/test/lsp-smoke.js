@@ -219,7 +219,7 @@ async function testLanguageServerProtocol() {
 }
 
 testLanguageServerProtocol().then(() => {
-    console.log('SClang language server smoke test passed.');
+    console.log('StainlessC language server smoke test passed.');
 }).catch(error => {
     console.error(error);
     process.exitCode = 1;

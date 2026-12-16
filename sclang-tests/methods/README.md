@@ -1,7 +1,7 @@
-# Тесты методов SClang
+# Тесты методов StainlessC
 
 Проверяют контекстный указатель `self` и возможные конфликты имени в
-SClang-методах. Запуск из MSYS2 Bash:
+StainlessC-методах. Запуск из MSYS2 Bash:
 
 ```bash
 bash sclang-tests/methods/run-tests.sh

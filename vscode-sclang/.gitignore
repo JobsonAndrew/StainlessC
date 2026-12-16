@@ -1,4 +1,4 @@
 node_modules/
 *.vsix
-!sclang-0.8.0.vsix
+!StainlessC-*.vsix
 out/

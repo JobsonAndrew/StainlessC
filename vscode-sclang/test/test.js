@@ -455,7 +455,7 @@ function tokenTexts(grammar, line) {
 
 async function testGrammar() {
     const grammar = await loadGrammar();
-    assert.ok(grammar, 'SClang grammar must load');
+    assert.ok(grammar, 'StainlessC grammar must load');
 
     const selfLine = '    return self->x + self->y;';
     const selfTokens = tokenTexts(grammar, selfLine);
@@ -515,7 +515,7 @@ async function testGrammar() {
     await testGrammar();
     await testAtomicHighlighting();
     await testNestedSelfHighlighting();
-    console.log('All SClang VS Code extension tests passed.');
+    console.log('All StainlessC VS Code extension tests passed.');
 })().catch(error => {
     console.error(error);
     process.exitCode = 1;

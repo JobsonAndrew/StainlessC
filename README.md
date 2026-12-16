@@ -1,10 +1,15 @@
-# SClang (StainlessClang)
+# StainlessC
 
-Экспериментальный язык для микроконтроллеров AVR8, развивающий C23.
+**StainlessC** — экспериментальный язык для микроконтроллеров AVR8, развивающий
+C23. Кодовое имя проекта — **StainlessClang**. Технические идентификаторы
+сохранены для совместимости: ID расширения `sclang.sclang`, настройки
+`sclang.*`, флаг `-fsclang`, расширения `.scl`/`.sclang`, манифест
+`sclang.project.json`, каталог `C:\sclang-toolchain` и URL репозитория.
+
 Этот репозиторий — снапшот исходников **GCC 16.2.0** с AVR-бэкендом и
-SClang-расширениями фронтенда C.
+расширениями StainlessC фронтенда C.
 
-SClang — это C23 с двумя расширениями:
+StainlessC — это C23 с двумя расширениями:
 
 - **методы структур** — прототип метода объявляется в `struct`, определение
   пишется с квалификацией `Struct::method`, внутри доступен скрытый указатель
@@ -62,25 +67,25 @@ int main(void)
 
 ## Документация
 
-- [SCLANG.md](SCLANG.md) — полное описание языка, методов структур,
+- [STAINLESSC.md](STAINLESSC.md) — полное описание языка, методов структур,
   атомарных операторов и текущих ограничений реализации.
-- [SCLANG-DIFFERENCES.md](SCLANG-DIFFERENCES.md) — краткая сводка отличий от
+- [STAINLESSC-DIFFERENCES.md](STAINLESSC-DIFFERENCES.md) — краткая сводка отличий от
   обычного C, примеры и команды сборки.
 - [sclang-examples/](sclang-examples/) — примеры программ.
 - [sclang-tests/](sclang-tests/) — тесты атомарных операторов и методов.
 - [vscode-sclang/README.md](vscode-sclang/README.md) — расширение VS Code:
-  подсветка SClang, языковой сервер (LSP), создание нового проекта,
+  подсветка StainlessC, языковой сервер (LSP), создание нового проекта,
   сборка одиночных файлов и проектов по `sclang.project.json`, прошивка через
   AVRDUDE и отладка через AVR-GDB.
 
 ## Состав репозитория
 
-- `gcc/` — фронтенд C с SClang-расширениями, AVR-бэкенд и остальные части
+- `gcc/` — фронтенд C с StainlessC-расширениями, AVR-бэкенд и остальные части
   GCC 16.2.0;
 - `sclang-examples/`, `sclang-tests/` — примеры и тесты языка;
-- `vscode-sclang/` — исходники расширения VS Code (версия 0.8.0; LSP,
+- `vscode-sclang/` — исходники расширения VS Code (версия 0.9.0; LSP,
   прошивка через AVRDUDE и отладка через AVR-GDB);
-- `installer/` — скрипты сборки установщика SClang Toolchain для Windows.
+- `installer/` — скрипты сборки установщика StainlessC Toolchain для Windows.
 
 ## Установщик Windows
 
@@ -93,14 +98,14 @@ AVR-GDB 17.2. Установщик кладёт runtime DLL MSYS2 внутрь �
 способом.
 
 Готовый установщик лежит в репозитории:
-[installer/dist/SClang-Toolchain-0.8.0-setup.exe](installer/dist/SClang-Toolchain-0.8.0-setup.exe).
+[installer/dist/StainlessC-Toolchain-0.9.0-setup.exe](installer/dist/StainlessC-Toolchain-0.9.0-setup.exe).
 Рядом находится файл с SHA-256. При пересборке скрипт обновляет установщик
 в `installer/dist/`.
 
 В установщик встроен VSIX расширения VS Code; на странице дополнительных
-задач есть галочка **«Установить расширение SClang для VS Code»**. Если она
+задач есть галочка **«Установить расширение StainlessC для VS Code»**. Если она
 отмечена и найден `code.cmd`, расширение ставится автоматически. Тот же VSIX
-лежит в репозитории: [vscode-sclang/sclang-0.8.0.vsix](vscode-sclang/sclang-0.8.0.vsix).
+лежит в репозитории: [vscode-sclang/StainlessC-0.9.0.vsix](vscode-sclang/StainlessC-0.9.0.vsix).
 
 Для прошивки используется встроенный в тулчейн AVRDUDE 8.3
 (`C:\sclang-toolchain\bin\avrdude.exe`); расширение умеет собирать свежий HEX
@@ -115,7 +120,7 @@ XC8 или `PATH`; путь можно задать в `sclang.gdbPath`.
 ## Сборка компилятора
 
 Репозиторий — снапшот дерева GCC 16.2.0; инструкции по сборке GCC находятся
-в `INSTALL/` и `gcc/doc/install.texi`. SClang-расширения включены по
+в `INSTALL/` и `gcc/doc/install.texi`. StainlessC-расширения включены по
 умолчанию (`-fsclang`), отключаются опцией `-fno-sclang`.
 
 Для сборки программ под AVR используется AVR-тулчейн на базе этого GCC
@@ -132,7 +137,7 @@ C:\sclang-toolchain\bin\sclang-objcopy.cmd -O ihex app.elf app.hex
 ## История
 
 История репозитория начинается с импорта релизного дерева GCC 16.2.0
-(`releases/gcc-16.2.0`), поверх которого идут коммиты SClang. Полная
+(`releases/gcc-16.2.0`), поверх которого идут коммиты StainlessC. Полная
 история GCC-зеркала в этот репозиторий не переносилась.
 
 ## Лицензия

@@ -1,5 +1,5 @@
 stage/
 cache/
 dist/*
-!dist/SClang-Toolchain-*-setup.exe
-!dist/SClang-Toolchain-*-setup.exe.sha256
+!dist/StainlessC-Toolchain-*-setup.exe
+!dist/StainlessC-Toolchain-*-setup.exe.sha256

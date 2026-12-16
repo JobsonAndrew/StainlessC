@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
-# SClang method receiver tests.
-# Requires an AVR SClang toolchain with the receiver named "self".
+# StainlessC method receiver tests.
+# Requires an AVR StainlessC toolchain with the receiver named "self".
 # Run with: bash sclang-tests/methods/run-tests.sh
 
 set -u
@@ -69,10 +69,10 @@ compile_link field-self.scl "$TMP/field-self.elf"
 compile_link global-self.c "$TMP/global-self.elf"
 
 expect_error bad-self-parameter.scl \
-  "SClang method parameter 'self' conflicts with the implicit receiver"
+  "StainlessC method parameter 'self' conflicts with the implicit receiver"
 expect_error bad-self-local.scl "redeclared as different kind of symbol"
 expect_error bad-self-function.c \
   "called object 'self' is not a function or function pointer"
 expect_error old-this.scl "'this' undeclared"
 
-echo "All SClang method receiver tests passed."
+echo "All StainlessC method receiver tests passed."

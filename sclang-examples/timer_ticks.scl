@@ -1,4 +1,4 @@
-/* SClang example: timer interrupt and atomic access.
+/* StainlessC example: timer interrupt and atomic access.
    Target: ATmega328P / ATmega328PB.  PB0 toggles about every 0.8 seconds
    with a 16 MHz clock.  */
 

@@ -1,8 +1,8 @@
 {
   "name": "sclang",
-  "displayName": "SClang",
-  "description": "SClang (StainlessClang) language support for VS Code: syntax highlighting, LSP, one-click AVR builds, project builds, AVRDUDE flashing and AVR-GDB debugging.",
-  "version": "0.8.0",
+  "displayName": "StainlessC",
+  "description": "StainlessC language support for VS Code: syntax highlighting, LSP, one-click AVR builds, project builds, AVRDUDE flashing and AVR-GDB debugging.",
+  "version": "0.9.0",
   "publisher": "sclang",
   "license": "MIT",
   "repository": {
@@ -23,7 +23,7 @@
     "Debuggers"
   ],
   "keywords": [
-    "SClang",
+    "StainlessC",
     "StainlessClang",
     "AVR",
     "ATmega328PB",
@@ -56,7 +56,7 @@
       {
         "id": "sclang",
         "aliases": [
-          "SClang",
+          "StainlessC",
           "StainlessClang",
           "sclang"
         ],
@@ -87,52 +87,52 @@
       {
         "command": "sclang.createProject",
         "title": "Create New Project",
-        "category": "SClang",
+        "category": "StainlessC",
         "icon": "$(new-folder)"
       },
       {
         "command": "sclang.buildActive",
         "title": "Build Active File",
-        "category": "SClang",
+        "category": "StainlessC",
         "icon": "$(play)"
       },
       {
         "command": "sclang.buildDebug",
         "title": "Build Debug File",
-        "category": "SClang",
+        "category": "StainlessC",
         "icon": "$(bug)"
       },
       {
         "command": "sclang.buildProject",
         "title": "Build Project",
-        "category": "SClang",
+        "category": "StainlessC",
         "icon": "$(rocket)"
       },
       {
         "command": "sclang.flash",
         "title": "Build and Flash",
-        "category": "SClang",
+        "category": "StainlessC",
         "icon": "$(zap)"
       },
       {
         "command": "sclang.flashHex",
         "title": "Flash HEX",
-        "category": "SClang"
+        "category": "StainlessC"
       },
       {
         "command": "sclang.selectProgrammer",
         "title": "Select Programmer",
-        "category": "SClang"
+        "category": "StainlessC"
       },
       {
         "command": "sclang.selectMcu",
         "title": "Select MCU",
-        "category": "SClang"
+        "category": "StainlessC"
       },
       {
         "command": "sclang.clean",
         "title": "Clean Build Output",
-        "category": "SClang",
+        "category": "StainlessC",
         "icon": "$(trash)"
       }
     ],
@@ -194,7 +194,7 @@
     "debuggers": [
       {
         "type": "sclang",
-        "label": "SClang AVR-GDB",
+        "label": "StainlessC AVR-GDB",
         "languages": [
           "sclang"
         ],
@@ -252,19 +252,19 @@
       }
     ],
     "configuration": {
-      "title": "SClang",
+      "title": "StainlessC",
       "properties": {
         "sclang.toolchainPath": {
           "type": "string",
           "default": "C:\\sclang-toolchain",
           "scope": "resource",
-          "description": "SClang AVR toolchain root. The compiler is expected at <root>/bin/avr-gcc.exe and objcopy at <root>/bin/avr-objcopy.exe."
+          "description": "StainlessC AVR toolchain root. The compiler is expected at <root>/bin/avr-gcc.exe and objcopy at <root>/bin/avr-objcopy.exe."
         },
         "sclang.msys2BinPath": {
           "type": "string",
           "default": "C:\\msys64\\usr\\bin",
           "scope": "machine",
-          "description": "Directory containing the MSYS2 runtime DLLs required by the SClang toolchain on Windows."
+          "description": "Directory containing the MSYS2 runtime DLLs required by the StainlessC toolchain on Windows."
         },
         "sclang.mcu": {
           "type": "string",
@@ -366,7 +366,7 @@
     "vscode:prepublish": "node scripts/build.js",
     "test": "node test/test.js && node test/lsp-smoke.js",
     "test:lsp": "node test/lsp-smoke.js",
-    "package": "vsce package"
+    "package": "node scripts/package.js"
   },
   "devDependencies": {
     "@vscode/debugadapter": "^1.68.0",

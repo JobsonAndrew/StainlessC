@@ -90,7 +90,7 @@ const sclangRules = {
 
 const sclangGrammar = {
     ...cGrammar,
-    name: 'SClang',
+    name: 'StainlessC',
     scopeName: 'source.sclang',
     patterns: [
         { include: '#sclang-critical' },
@@ -108,7 +108,7 @@ const sclangGrammar = {
 };
 
 // In ordinary C/C++ files "self" is a common identifier.  Only highlight
-// it as the SClang receiver when it is used for member access, so that a
+// it as the StainlessC receiver when it is used for member access, so that a
 // plain "self" variable in surrounding C code is left alone.
 const injectionRules = {
     ...sclangRules,
@@ -119,7 +119,7 @@ const injectionRules = {
 };
 
 const injectionGrammar = {
-    name: 'SClang C/C++ injection',
+    name: 'StainlessC C/C++ injection',
     scopeName: 'source.sclang.injection',
     injectionSelector:
         'L:source.sclang - string - comment, L:source.c - string - comment, L:source.cpp - string - comment',

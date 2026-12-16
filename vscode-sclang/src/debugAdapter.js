@@ -127,7 +127,7 @@ class SclangDebugSession extends DebugSession {
         this._config = args || {};
         const programArgument = this._config.program;
         if (!programArgument) {
-            this.fail(response, 'SClang debug: не задан program (путь к ELF).');
+            this.fail(response, 'StainlessC debug: не задан program (путь к ELF).');
             return;
         }
         const program = path.resolve(
@@ -135,25 +135,25 @@ class SclangDebugSession extends DebugSession {
             String(programArgument)
         );
         if (!fs.existsSync(program)) {
-            this.fail(response, `SClang debug: ELF не найден: ${program}`);
+            this.fail(response, `StainlessC debug: ELF не найден: ${program}`);
             return;
         }
         const gdbPathValue = this._config.gdbPath || findGdbPath();
         if (!gdbPathValue) {
             this.fail(
                 response,
-                'SClang debug: avr-gdb не найден. Укажите sclang.gdbPath или gdbPath в launch.json.'
+                'StainlessC debug: avr-gdb не найден. Укажите sclang.gdbPath или gdbPath в launch.json.'
             );
             return;
         }
         const target = this._config.target || 'simulator';
         if (target !== 'simulator' && target !== 'remote') {
-            this.fail(response, `SClang debug: неизвестный target "${target}" (simulator|remote).`);
+            this.fail(response, `StainlessC debug: неизвестный target "${target}" (simulator|remote).`);
             return;
         }
         const remote = this._config.remote || this._config.remoteAddress;
         if (target === 'remote' && !remote) {
-            this.fail(response, 'SClang debug: для target=remote нужен remote (host:port).');
+            this.fail(response, 'StainlessC debug: для target=remote нужен remote (host:port).');
             return;
         }
         const loadProgram = this._config.load !== undefined
@@ -204,7 +204,7 @@ class SclangDebugSession extends DebugSession {
             }
         } catch (error) {
             this._mi.kill();
-            this.fail(response, `SClang debug: ${error.message}`);
+            this.fail(response, `StainlessC debug: ${error.message}`);
             return;
         }
 
@@ -222,14 +222,14 @@ class SclangDebugSession extends DebugSession {
                     await this._mi.sendChecked('-break-insert -t main');
                 } catch (error) {
                     this.sendEvent(new OutputEvent(
-                        `SClang debug: не удалось поставить точку входа main: ${error.message}\n`,
+                        `StainlessC debug: не удалось поставить точку входа main: ${error.message}\n`,
                         'console'
                     ));
                 }
             }
             await this._mi.sendChecked('-exec-run');
         } catch (error) {
-            this.sendEvent(new OutputEvent(`SClang debug: ${error.message}\n`, 'stderr'));
+            this.sendEvent(new OutputEvent(`StainlessC debug: ${error.message}\n`, 'stderr'));
             this._terminated = true;
             this.sendEvent(new TerminatedEvent());
         }
@@ -238,7 +238,7 @@ class SclangDebugSession extends DebugSession {
     configurationDoneRequest(response, args) {
         this.sendResponse(response);
         this.startTarget().catch(error => {
-            this.sendEvent(new OutputEvent(`SClang debug: ${error.message}\n`, 'stderr'));
+            this.sendEvent(new OutputEvent(`StainlessC debug: ${error.message}\n`, 'stderr'));
         });
     }
 
@@ -320,7 +320,7 @@ class SclangDebugSession extends DebugSession {
                     source = new Source(path.basename(normalized), normalized);
                 }
                 const line = parseInt(frame.line, 10) || 0;
-                // SClang/AVR builds can emit local labels with control
+                // StainlessC/AVR builds can emit local labels with control
                 // characters in their names (for example "L0\x01").  Strip
                 // them so the call stack remains readable in the client.
                 const rawName = frame.func || (frame.addr ? `0x${frame.addr}` : `frame ${level}`);

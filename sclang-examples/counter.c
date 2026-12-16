@@ -1,4 +1,4 @@
-/* SClang example: a method that mutates the object.  */
+/* StainlessC example: a method that mutates the object.  */
 
 struct Counter {
     int value;

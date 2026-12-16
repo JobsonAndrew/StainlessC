@@ -1,9 +1,9 @@
-﻿; SClang AVR8 toolchain installer (Inno Setup 6+).
+﻿; StainlessC AVR8 toolchain installer (Inno Setup 6+).
 ; Build with installer\build-installer.ps1 or:
 ;   iscc /DStageDir=<stage> /DOutputDir=<dist> installer\sclang-toolchain.iss
 
-#define MyAppName "SClang Toolchain"
-#define MyAppVersion "0.8.0"
+#define MyAppName "StainlessC Toolchain"
+#define MyAppVersion "0.9.0"
 #define MyAppGccVersion "16.2.0"
 #define MyAppPublisher "JobsonAndrew"
 #define MyAppURL "https://github.com/JobsonAndrew/SClang"
@@ -25,7 +25,7 @@ AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}/issues
 AppUpdatesURL={#MyAppURL}
-VersionInfoVersion=0.8.0.0
+VersionInfoVersion=0.9.0.0
 VersionInfoCompany={#MyAppPublisher}
 VersionInfoDescription={#MyAppName} Setup
 VersionInfoProductName={#MyAppName}
@@ -36,7 +36,7 @@ DefaultGroupName={#MyAppName}
 AllowNoIcons=yes
 LicenseFile={#StageDir}\licenses\GPL-3.0.txt
 OutputDir={#OutputDir}
-OutputBaseFilename=SClang-Toolchain-{#MyAppVersion}-setup
+OutputBaseFilename=StainlessC-Toolchain-{#MyAppVersion}-setup
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
@@ -54,16 +54,16 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "addtopath"; Description: "Добавить каталог bin тулчейна в системный PATH"; GroupDescription: "Дополнительные задачи:"; Flags: checkedonce
-Name: "installvsix"; Description: "Установить расширение SClang для VS Code"; GroupDescription: "Дополнительные задачи:"; Flags: checkedonce
+Name: "installvsix"; Description: "Установить расширение StainlessC для VS Code"; GroupDescription: "Дополнительные задачи:"; Flags: checkedonce
 
 [Files]
 Source: "{#StageDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{group}\SClang Toolchain README"; Filename: "{app}\README.txt"
-Name: "{group}\SClang Examples"; Filename: "{app}\examples"
-Name: "{group}\SClang Command Prompt"; Filename: "{cmd}"; Parameters: "/k ""{app}\sclang-env.cmd"""; WorkingDir: "{app}"; IconFilename: "{app}\bin\avr-gcc.exe"
-Name: "{group}\Uninstall SClang Toolchain"; Filename: "{uninstallexe}"
+Name: "{group}\StainlessC Toolchain README"; Filename: "{app}\README.txt"
+Name: "{group}\StainlessC Examples"; Filename: "{app}\examples"
+Name: "{group}\StainlessC Command Prompt"; Filename: "{cmd}"; Parameters: "/k ""{app}\sclang-env.cmd"""; WorkingDir: "{app}"; IconFilename: "{app}\bin\avr-gcc.exe"
+Name: "{group}\Uninstall StainlessC Toolchain"; Filename: "{uninstallexe}"
 
 [Run]
 Filename: "{app}\README.txt"; Description: "Открыть README тулчейна"; Flags: shellexec nowait postinstall skipifsilent unchecked
@@ -223,10 +223,10 @@ var
   CodeCli, VsixPath, Params: string;
   ResultCode: Integer;
 begin
-  VsixPath := ExpandConstant('{app}\extension\sclang.vsix');
+  VsixPath := ExpandConstant('{app}\extension\StainlessC.vsix');
   if not FileExists(VsixPath) then
   begin
-    Log('SClang VSIX not found: ' + VsixPath);
+    Log('StainlessC VSIX not found: ' + VsixPath);
     Exit;
   end;
 
@@ -235,7 +235,7 @@ begin
   begin
     Log('VS Code CLI not found; extension was not installed.');
     SuppressibleMsgBox(
-      'VS Code не найден. Расширение SClang не установлено.' + #13#10 +
+      'VS Code не найден. Расширение StainlessC не установлено.' + #13#10 +
       'Установите его вручную из файла: ' + VsixPath,
       mbInformation, MB_OK, IDOK);
     Exit;
@@ -250,7 +250,7 @@ begin
     begin
       Log('VS Code extension installed successfully.');
       SuppressibleMsgBox(
-        'Расширение SClang установлено в VS Code.' + #13#10 +
+        'Расширение StainlessC установлено в VS Code.' + #13#10 +
         'Перезапустите VS Code, чтобы оно активировалось.',
         mbInformation, MB_OK, IDOK);
     end
@@ -258,7 +258,7 @@ begin
     begin
       Log('code --install-extension failed with exit code ' + IntToStr(ResultCode));
       SuppressibleMsgBox(
-        'Не удалось установить расширение SClang (код ' + IntToStr(ResultCode) + ').' + #13#10 +
+        'Не удалось установить расширение StainlessC (код ' + IntToStr(ResultCode) + ').' + #13#10 +
         'Установите его вручную из файла: ' + VsixPath,
         mbError, MB_OK, IDOK);
     end;

@@ -1,4 +1,4 @@
-/* SClang atomic operators example for ATmega328PB.  */
+/* StainlessC atomic operators example for ATmega328PB.  */
 
 #include <avr/io.h>
 #include <stdint.h>

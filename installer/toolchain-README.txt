@@ -1,7 +1,7 @@
 StainlessC AVR8 toolchain
 =====================
 
-Версия: 0.9.0 (GCC 16.2.0 + StainlessC + AVRDUDE 8.3 + AVR-GDB 17.2)
+Версия: 0.9.1 (GCC 16.2.0 + StainlessC + AVRDUDE 8.3 + AVR-GDB 17.2)
 
 Состав:
   - GCC 16.2.0 (C frontend StainlessC, target avr)
@@ -128,4 +128,4 @@ VS Code. Если расширение не установилось (VS Code н
 
 Лицензии компонентов — в каталоге licenses.
 
-Проект StainlessC: https://github.com/JobsonAndrew/SClang
+Проект StainlessC: https://github.com/JobsonAndrew/StainlessC

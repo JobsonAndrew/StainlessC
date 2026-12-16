@@ -1,6 +1,6 @@
 # Установщик StainlessC Toolchain
 
-`StainlessC-Toolchain-0.9.0-setup.exe` — установщик Windows для AVR8-тулчейна
+`StainlessC-Toolchain-0.9.1-setup.exe` — установщик Windows для AVR8-тулчейна
 StainlessC (GCC 16.2.0 + Binutils 2.47 + AVR-LibC 2.3.2 + AVRDUDE 8.3 +
 AVR-GDB 17.2), собранный Inno Setup.
 
@@ -69,8 +69,8 @@ cd C:\avrgc
 powershell -NoProfile -ExecutionPolicy Bypass -File .\installer\build-installer.ps1
 ```
 
-Результат: `installer\dist\StainlessC-Toolchain-0.9.0-setup.exe` и файл
-`StainlessC-Toolchain-0.9.0-setup.exe.sha256`.
+Результат: `installer\dist\StainlessC-Toolchain-0.9.1-setup.exe` и файл
+`StainlessC-Toolchain-0.9.1-setup.exe.sha256`.
 
 Собранный установщик и его SHA-256 уже добавлены в репозиторий
 (`installer/dist/`). При пересборке они перезаписываются.
@@ -113,7 +113,7 @@ AVR-GDB берётся из `vendor\gdb`.
 
 ## Примечания
 
-- Версия установщика — `0.9.0`, версия GCC — `16.2.0`. При изменении версии
+- Версия установщика — `0.9.1`, версия GCC — `16.2.0`. При изменении версии
   обновите `#define MyAppVersion` в `sclang-toolchain.iss`, README и
   `README.txt`.
 - Установщик требует прав администратора (запись в `C:\sclang-toolchain` по
@@ -126,5 +126,5 @@ AVR-GDB берётся из `vendor\gdb`.
   в каталоге установки; его можно поставить вручную:
   `code --install-extension <установка>\extension\StainlessC.vsix`.
 - Полный исходный код GCC/StainlessC — в репозитории
-  https://github.com/JobsonAndrew/SClang; исходники Binutils, AVR-LibC и
+  https://github.com/JobsonAndrew/StainlessC; исходники Binutils, AVR-LibC и
   MSYS2 — в соответствующих upstream-проектах.

@@ -2,17 +2,17 @@
   "name": "sclang",
   "displayName": "StainlessC",
   "description": "StainlessC language support for VS Code: syntax highlighting, LSP, one-click AVR builds, project builds, AVRDUDE flashing and AVR-GDB debugging.",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "publisher": "sclang",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/JobsonAndrew/SClang.git",
+    "url": "https://github.com/JobsonAndrew/StainlessC.git",
     "directory": "vscode-sclang"
   },
-  "homepage": "https://github.com/JobsonAndrew/SClang/tree/main/vscode-sclang#readme",
+  "homepage": "https://github.com/JobsonAndrew/StainlessC/tree/main/vscode-sclang#readme",
   "bugs": {
-    "url": "https://github.com/JobsonAndrew/SClang/issues"
+    "url": "https://github.com/JobsonAndrew/StainlessC/issues"
   },
   "engines": {
     "vscode": "^1.85.0"

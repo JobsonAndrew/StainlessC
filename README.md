@@ -4,7 +4,7 @@
 C23. Кодовое имя проекта — **StainlessClang**. Технические идентификаторы
 сохранены для совместимости: ID расширения `sclang.sclang`, настройки
 `sclang.*`, флаг `-fsclang`, расширения `.scl`/`.sclang`, манифест
-`sclang.project.json`, каталог `C:\sclang-toolchain` и URL репозитория.
+`sclang.project.json`, каталог `C:\sclang-toolchain`.
 
 Этот репозиторий — снапшот исходников **GCC 16.2.0** с AVR-бэкендом и
 расширениями StainlessC фронтенда C.
@@ -83,7 +83,7 @@ int main(void)
 - `gcc/` — фронтенд C с StainlessC-расширениями, AVR-бэкенд и остальные части
   GCC 16.2.0;
 - `sclang-examples/`, `sclang-tests/` — примеры и тесты языка;
-- `vscode-sclang/` — исходники расширения VS Code (версия 0.9.0; LSP,
+- `vscode-sclang/` — исходники расширения VS Code (версия 0.9.1; LSP,
   прошивка через AVRDUDE и отладка через AVR-GDB);
 - `installer/` — скрипты сборки установщика StainlessC Toolchain для Windows.
 
@@ -98,14 +98,14 @@ AVR-GDB 17.2. Установщик кладёт runtime DLL MSYS2 внутрь �
 способом.
 
 Готовый установщик лежит в репозитории:
-[installer/dist/StainlessC-Toolchain-0.9.0-setup.exe](installer/dist/StainlessC-Toolchain-0.9.0-setup.exe).
+[installer/dist/StainlessC-Toolchain-0.9.1-setup.exe](installer/dist/StainlessC-Toolchain-0.9.1-setup.exe).
 Рядом находится файл с SHA-256. При пересборке скрипт обновляет установщик
 в `installer/dist/`.
 
 В установщик встроен VSIX расширения VS Code; на странице дополнительных
 задач есть галочка **«Установить расширение StainlessC для VS Code»**. Если она
 отмечена и найден `code.cmd`, расширение ставится автоматически. Тот же VSIX
-лежит в репозитории: [vscode-sclang/StainlessC-0.9.0.vsix](vscode-sclang/StainlessC-0.9.0.vsix).
+лежит в репозитории: [vscode-sclang/StainlessC-0.9.1.vsix](vscode-sclang/StainlessC-0.9.1.vsix).
 
 Для прошивки используется встроенный в тулчейн AVRDUDE 8.3
 (`C:\sclang-toolchain\bin\avrdude.exe`); расширение умеет собирать свежий HEX

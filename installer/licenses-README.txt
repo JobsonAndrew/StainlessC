@@ -5,7 +5,7 @@ GNU Compiler Collection (GCC) 16.2.0
   Лицензия: GNU GPLv3 (GPL-3.0.txt), с исключением для runtime-библиотек
   (GCC-RUNTIME-EXCEPTION.txt). Дополнительно приложены GPL-2.0.txt,
   LGPL-2.1.txt и LGPL-3.0.txt из дерева GCC.
-  Исходники: https://github.com/JobsonAndrew/SClang (StainlessC-форк GCC 16.2.0),
+  Исходники: https://github.com/JobsonAndrew/StainlessC (StainlessC-форк GCC 16.2.0),
              https://gcc.gnu.org/
 
 GNU Binutils 2.47

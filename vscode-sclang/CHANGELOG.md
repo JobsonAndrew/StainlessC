@@ -1,5 +1,12 @@
 # Change Log
 
+## 0.9.1
+
+- Rename the GitHub repository to
+  [JobsonAndrew/StainlessC](https://github.com/JobsonAndrew/StainlessC).
+- Update repository URLs in the extension metadata, documentation, installer
+  metadata and license notices. Old GitHub URLs redirect to the new repository.
+
 ## 0.9.0
 
 - Rename the product to **StainlessC**; **StainlessClang** is now only the

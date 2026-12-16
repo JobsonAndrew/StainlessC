@@ -1,19 +1,24 @@
 StainlessC AVR8 toolchain
 =====================
 
-Версия: 0.9.1 (GCC 16.2.0 + StainlessC + AVRDUDE 8.3 + AVR-GDB 17.2)
+Версия: 0.9.2 (компилятор StainlessC на базе GCC 16.2.0 + Binutils 2.47 +
+         AVR-LibC 2.3.2 + AVRDUDE 8.3 + AVR-GDB 17.2)
+
+StainlessC — независимый форк GCC 16.2.0, не GNU GCC. Компилятор сообщает
+о себе как StainlessC; сообщения об ошибках направляются в трекер StainlessC.
+Лицензии и исходники: licenses\THIRD-PARTY-NOTICES.md.
 
 Состав:
-  - GCC 16.2.0 (C frontend StainlessC, target avr)
+  - компилятор StainlessC на базе GCC 16.2.0 (C frontend, target avr)
   - GNU Binutils 2.47 (avr-as, avr-ld, avr-objcopy, avr-size, ...)
   - AVR-LibC 2.3.2 (заголовки и библиотеки для AVR8)
   - AVRDUDE 8.3 (avrdude.exe и avrdude.conf, прошивка AVR-контроллеров)
   - AVR-GDB 17.2 (avr-gdb.exe, отладка AVR, включая симулятор target sim)
   - runtime DLL MSYS2 (msys-2.0.dll, msys-gmp-10.dll, msys-mpfr-6.dll,
-    msys-mpc-3.dll, msys-isl-23.dll, msys-gcc_s-seh-1.dll).
+    msys-mpc-3.dll, msys-isl-23.dll, msys-gcc_s-seh-1.dll, msys-stdc++-6.dll).
     Отдельная установка MSYS2 не требуется.
 
-Поддерживаются AVR8-устройства GCC, включая ATmega328P и ATmega328PB.
+Поддерживаются AVR8-устройства, включая ATmega328P и ATmega328PB.
 Для ATmega328PB доступны:
   - avr/include/avr/iom328pb.h
   - avr/lib/avr5/crtatmega328pb.o
@@ -126,6 +131,7 @@ VS Code. Если расширение не установилось (VS Code н
   docs\STAINLESSC.md
   docs\STAINLESSC-DIFFERENCES.md
 
-Лицензии компонентов — в каталоге licenses.
+Лицензии компонентов, сведения об исходниках и предложение исходников — в
+каталоге licenses (включая licenses\THIRD-PARTY-NOTICES.md).
 
 Проект StainlessC: https://github.com/JobsonAndrew/StainlessC

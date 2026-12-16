@@ -6,8 +6,10 @@ C23. Кодовое имя проекта — **StainlessClang**. Техниче
 `sclang.*`, флаг `-fsclang`, расширения `.scl`/`.sclang`, манифест
 `sclang.project.json`, каталог `C:\sclang-toolchain`.
 
-Этот репозиторий — снапшот исходников **GCC 16.2.0** с AVR-бэкендом и
-расширениями StainlessC фронтенда C.
+Этот репозиторий — форк исходников **GCC 16.2.0** с AVR-бэкендом и
+расширениями StainlessC фронтенда C. StainlessC не является GNU GCC и не
+поддерживается проектом GCC; сведения о лицензиях и исходниках находятся в
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
 StainlessC — это C23 с двумя расширениями:
 
@@ -67,6 +69,8 @@ int main(void)
 
 ## Документация
 
+- [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) — лицензии компонентов,
+  исходный код и предложение исходников.
 - [STAINLESSC.md](STAINLESSC.md) — полное описание языка, методов структур,
   атомарных операторов и текущих ограничений реализации.
 - [STAINLESSC-DIFFERENCES.md](STAINLESSC-DIFFERENCES.md) — краткая сводка отличий от
@@ -80,32 +84,34 @@ int main(void)
 
 ## Состав репозитория
 
-- `gcc/` — фронтенд C с StainlessC-расширениями, AVR-бэкенд и остальные части
-  GCC 16.2.0;
+- `gcc/` — исходники форка GCC 16.2.0: C-фронтенд с расширениями StainlessC,
+  AVR-бэкенд и остальные компоненты;
 - `sclang-examples/`, `sclang-tests/` — примеры и тесты языка;
-- `vscode-sclang/` — исходники расширения VS Code (версия 0.9.1; LSP,
+- `vscode-sclang/` — исходники расширения VS Code (версия 0.9.2; LSP,
   прошивка через AVRDUDE и отладка через AVR-GDB);
 - `installer/` — скрипты сборки установщика StainlessC Toolchain для Windows.
 
 ## Установщик Windows
 
 В `installer/` находится проект сборки установщика (Inno Setup) для
-AVR8-тулчейна: GCC 16.2.0 + Binutils 2.47 + AVR-LibC 2.3.2 + AVRDUDE 8.3 +
-AVR-GDB 17.2. Установщик кладёт runtime DLL MSYS2 внутрь тулчейна, убирает
+AVR8-тулчейна **StainlessC Toolchain**: компилятор StainlessC на базе
+GCC 16.2.0 + Binutils 2.47 + AVR-LibC 2.3.2 + AVRDUDE 8.3 + AVR-GDB 17.2.
+Установщик кладёт runtime DLL MSYS2 внутрь тулчейна, убирает
 отладочную информацию из исполняемых файлов и AVR-архивов (включая DWARF5 из
 `libgcc.a`, который не понимает старый AVR-GDB 7.8), по желанию добавляет
 `bin` в `PATH`, создаёт ярлыки в меню «Пуск» и умеет удаляться штатным
 способом.
 
 Готовый установщик лежит в репозитории:
-[installer/dist/StainlessC-Toolchain-0.9.1-setup.exe](installer/dist/StainlessC-Toolchain-0.9.1-setup.exe).
+[installer/dist/StainlessC-Toolchain-0.9.2-setup.exe](installer/dist/StainlessC-Toolchain-0.9.2-setup.exe).
 Рядом находится файл с SHA-256. При пересборке скрипт обновляет установщик
-в `installer/dist/`.
+в `installer/dist/`. Установщик кладёт тексты лицензий и
+`THIRD-PARTY-NOTICES.md` в `<установка>\licenses`.
 
 В установщик встроен VSIX расширения VS Code; на странице дополнительных
 задач есть галочка **«Установить расширение StainlessC для VS Code»**. Если она
 отмечена и найден `code.cmd`, расширение ставится автоматически. Тот же VSIX
-лежит в репозитории: [vscode-sclang/StainlessC-0.9.1.vsix](vscode-sclang/StainlessC-0.9.1.vsix).
+лежит в репозитории: [vscode-sclang/StainlessC-0.9.2.vsix](vscode-sclang/StainlessC-0.9.2.vsix).
 
 Для прошивки используется встроенный в тулчейн AVRDUDE 8.3
 (`C:\sclang-toolchain\bin\avrdude.exe`); расширение умеет собирать свежий HEX
@@ -119,11 +125,13 @@ XC8 или `PATH`; путь можно задать в `sclang.gdbPath`.
 
 ## Сборка компилятора
 
-Репозиторий — снапшот дерева GCC 16.2.0; инструкции по сборке GCC находятся
-в `INSTALL/` и `gcc/doc/install.texi`. StainlessC-расширения включены по
-умолчанию (`-fsclang`), отключаются опцией `-fno-sclang`.
+StainlessC — форк дерева GCC 16.2.0; инструкции по сборке компилятора
+находятся в `INSTALL/` и `gcc/doc/install.texi`. По умолчанию configure
+помечает сборку как StainlessC и направляет сообщения об ошибках в трекер
+StainlessC. Расширения включены по умолчанию (`-fsclang`), отключаются опцией
+`-fno-sclang`.
 
-Для сборки программ под AVR используется AVR-тулчейн на базе этого GCC
+Для сборки программ под AVR используется AVR-тулчейн на базе StainlessC
 (поддерживаются AVR8-устройства, включая ATmega328P и ATmega328PB). Пример:
 
 ```powershell
@@ -141,6 +149,10 @@ C:\sclang-toolchain\bin\sclang-objcopy.cmd -O ihex app.elf app.hex
 история GCC-зеркала в этот репозиторий не переносилась.
 
 ## Лицензия
+
+StainlessC — независимый форк GCC 16.2.0; он не является GNU GCC. Исходный
+код форка находится в этом репозитории. Полный список компонентов, лицензий
+и предложение исходников — в [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
 GCC распространяется под GNU GPLv3 и совместимыми лицензиями; см. файлы
 `COPYING*` в корне. AVRDUDE 8.3 распространяется под GNU GPLv2 — см.

@@ -1,8 +1,13 @@
 # Установщик StainlessC Toolchain
 
-`StainlessC-Toolchain-0.9.1-setup.exe` — установщик Windows для AVR8-тулчейна
-StainlessC (GCC 16.2.0 + Binutils 2.47 + AVR-LibC 2.3.2 + AVRDUDE 8.3 +
-AVR-GDB 17.2), собранный Inno Setup.
+`StainlessC-Toolchain-0.9.2-setup.exe` — установщик Windows для AVR8-тулчейна
+**StainlessC Toolchain**: компилятор StainlessC на базе GCC 16.2.0 + Binutils
+2.47 + AVR-LibC 2.3.2 + AVRDUDE 8.3 + AVR-GDB 17.2, собранный Inno Setup.
+
+StainlessC — независимый форк GCC 16.2.0, а не GNU GCC. Лицензии компонентов,
+исходный код и предложение исходников описаны в
+[THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md); установщик также кладёт
+этот файл в `<установка>\licenses\THIRD-PARTY-NOTICES.md`.
 
 ## Что делает установщик
 
@@ -21,7 +26,8 @@ AVR-GDB 17.2), собранный Inno Setup.
   `sclang-avrdude.cmd`.
 - Добавляет AVR-GDB 17.2 (`bin\avr-gdb.exe`) с поддержкой симулятора AVR —
   отладка работает без Atmel Studio и Microchip XC8.
-- Добавляет `README.txt`, `docs/`, `examples/`, `licenses/` и `sclang-env.cmd`.
+- Добавляет `README.txt`, `docs/`, `examples/`, `licenses/` (включая
+  `THIRD-PARTY-NOTICES.md`) и `sclang-env.cmd`.
 - По умолчанию (задача «Добавить каталог bin тулчейна в системный PATH»)
   добавляет `<установка>\bin` в **начало** системного `PATH` (чтобы runtime DLL
   тулчейна имели приоритет над возможной отдельной установкой MSYS2); при
@@ -49,7 +55,8 @@ AVR-GDB 17.2), собранный Inno Setup.
   `installer\vendor\gdb\avr-gdb.exe` (можно задать `-GdbExe`);
 - MSYS2 в `C:\msys64\usr\bin` (нужны `strip.exe` и runtime DLL:
   `msys-2.0.dll`, `msys-gcc_s-seh-1.dll`, `msys-gmp-10.dll`,
-  `msys-isl-23.dll`, `msys-mpc-3.dll`, `msys-mpfr-6.dll`);
+  `msys-isl-23.dll`, `msys-mpc-3.dll`, `msys-mpfr-6.dll`,
+  `msys-stdc++-6.dll`);
 - Inno Setup 6+ (`ISCC.exe`; установленный Inno Setup ищется автоматически
   в `%LOCALAPPDATA%\Programs\Inno Setup 6` и `Program Files`);
 - PowerShell 5.1+ (скрипт совместим с Windows PowerShell);
@@ -69,8 +76,8 @@ cd C:\avrgc
 powershell -NoProfile -ExecutionPolicy Bypass -File .\installer\build-installer.ps1
 ```
 
-Результат: `installer\dist\StainlessC-Toolchain-0.9.1-setup.exe` и файл
-`StainlessC-Toolchain-0.9.1-setup.exe.sha256`.
+Результат: `installer\dist\StainlessC-Toolchain-0.9.2-setup.exe` и файл
+`StainlessC-Toolchain-0.9.2-setup.exe.sha256`.
 
 Собранный установщик и его SHA-256 уже добавлены в репозиторий
 (`installer/dist/`). При пересборке они перезаписываются.
@@ -106,14 +113,16 @@ runtime DLL, обёрток, AVRDUDE и AVR-GDB.
   `sclang-env.cmd` без MSYS2.
 - `vendor/gdb/` — `avr-gdb.exe` 17.2 и сведения об источнике/хеше.
 - `toolchain-README.txt` — README, который попадёт в установленный тулчейн.
-- `licenses-README.txt` — пояснение по лицензиям компонентов.
+- `licenses-README.txt` — пояснение по лицензиям компонентов;
+  `THIRD-PARTY-NOTICES.md` (из корня репозитория) — лицензии и предложение
+  исходников, копируется в `licenses\THIRD-PARTY-NOTICES.md`.
 
 Для сборки установщика не требуется установленный Atmel Studio/Microchip XC8:
 AVR-GDB берётся из `vendor\gdb`.
 
 ## Примечания
 
-- Версия установщика — `0.9.1`, версия GCC — `16.2.0`. При изменении версии
+- Версия установщика — `0.9.2`, базовая версия GCC — `16.2.0`. При изменении версии
   обновите `#define MyAppVersion` в `sclang-toolchain.iss`, README и
   `README.txt`.
 - Установщик требует прав администратора (запись в `C:\sclang-toolchain` по
@@ -125,6 +134,6 @@ AVR-GDB берётся из `vendor\gdb`.
   VS Code по галочке. Если VS Code не найден или галочка снята, VSIX остаётся
   в каталоге установки; его можно поставить вручную:
   `code --install-extension <установка>\extension\StainlessC.vsix`.
-- Полный исходный код GCC/StainlessC — в репозитории
+- Полный исходный код StainlessC (форк GCC) — в репозитории
   https://github.com/JobsonAndrew/StainlessC; исходники Binutils, AVR-LibC и
   MSYS2 — в соответствующих upstream-проектах.

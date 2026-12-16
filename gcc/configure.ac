@@ -1085,8 +1085,8 @@ AC_ARG_WITH(specs,
 )
 AC_SUBST(CONFIGURE_SPECS)
 
-ACX_PKGVERSION([GCC])
-ACX_BUGURL([https://gcc.gnu.org/bugs/])
+ACX_PKGVERSION([StainlessC])
+ACX_BUGURL([https://github.com/JobsonAndrew/StainlessC/issues])
 
 # Allow overriding the default URL for documentation
 AC_ARG_WITH(documentation-root-url,

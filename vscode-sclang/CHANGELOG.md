@@ -1,5 +1,19 @@
 # Change Log
 
+## 0.9.2
+
+- Add [THIRD-PARTY-NOTICES.md](https://github.com/JobsonAndrew/StainlessC/blob/v0.9.2/THIRD-PARTY-NOTICES.md) with the component
+  licenses, source-code offer, and the statement that StainlessC is an
+  independent GCC 16.2.0 fork rather than GNU GCC.
+- Include the notices in the installed toolchain under
+  `licenses\THIRD-PARTY-NOTICES.md`.
+- Brand the GCC build as StainlessC: `avr-gcc --version` reports
+  `(StainlessC) 16.2.0`, and the bug-reporting URL points to StainlessC instead
+  of `gcc.gnu.org`. Upstream `avr-gcc` executable names are kept for AVR build
+  compatibility.
+- Update documentation to call the build StainlessC / StainlessC Toolchain and
+  refer to GCC only as the upstream base.
+
 ## 0.9.1
 
 - Rename the GitHub repository to

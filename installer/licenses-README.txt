@@ -1,6 +1,15 @@
 Лицензии компонентов StainlessC Toolchain
 =====================================
 
+StainlessC — независимый форк GCC 16.2.0, а не GNU GCC. Название GCC
+используется только для указания на исходный проект и его лицензию. Продукт и
+сборка называются StainlessC / StainlessC Toolchain. Имена исполняемых файлов
+(avr-gcc.exe и др.) сохранены для совместимости с AVR-сборками.
+
+Полные исходники StainlessC, перечень лицензий и предложение исходников
+находятся в THIRD-PARTY-NOTICES.md (в этом же каталоге) и в репозитории:
+https://github.com/JobsonAndrew/StainlessC
+
 GNU Compiler Collection (GCC) 16.2.0
   Лицензия: GNU GPLv3 (GPL-3.0.txt), с исключением для runtime-библиотек
   (GCC-RUNTIME-EXCEPTION.txt). Дополнительно приложены GPL-2.0.txt,

@@ -5,9 +5,9 @@
 .DESCRIPTION
     1. Копирует тулчейн во временный stage-каталог.
     2. Убирает отладочную информацию из .exe (strip --strip-unneeded) и AVR-архивов.
-    3. Добавляет runtime DLL MSYS2, обёртки sclang-*.cmd, README, лицензии, docs,
-       AVRDUDE 8.3, AVR-GDB 17.2 и VSIX расширения VS Code (по умолчанию
-       последний StainlessC-*.vsix).
+    3. Добавляет runtime DLL MSYS2, обёртки sclang-*.cmd, README, лицензии,
+       THIRD-PARTY-NOTICES.md, docs, AVRDUDE 8.3, AVR-GDB 17.2 и VSIX
+       расширения VS Code (по умолчанию последний StainlessC-*.vsix).
     4. Проверяет, что stage-тулчейн собирает примеры без C:\msys64 в PATH.
     5. Компилирует Inno Setup установщик.
 
@@ -134,7 +134,8 @@ $RuntimeDlls = @(
     'msys-gmp-10.dll',
     'msys-isl-23.dll',
     'msys-mpc-3.dll',
-    'msys-mpfr-6.dll'
+    'msys-mpfr-6.dll',
+    'msys-stdc++-6.dll'
 )
 foreach ($dll in $RuntimeDlls) {
     Assert-Path (Join-Path $Msys2Bin $dll) "runtime DLL $dll"
@@ -266,7 +267,12 @@ foreach ($item in $extraLicenses) {
     }
 }
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'licenses-README.txt') -Destination (Join-Path $licensesDir 'README.txt') -Force
+$notices = Join-Path $RepoRoot 'THIRD-PARTY-NOTICES.md'
+if (Test-Path -LiteralPath $notices) {
+    Copy-Item -LiteralPath $notices -Destination (Join-Path $licensesDir 'THIRD-PARTY-NOTICES.md') -Force
+}
 Assert-Path (Join-Path $licensesDir 'GPL-3.0.txt') 'GPL-3.0.txt для LicenseFile'
+Assert-Path (Join-Path $licensesDir 'THIRD-PARTY-NOTICES.md') 'THIRD-PARTY-NOTICES.md'
 
 Write-Host '[4/6] Проверка stage-тулчейна без C:\msys64 в PATH'
 if (-not $SkipSelfTest) {
@@ -275,6 +281,11 @@ if (-not $SkipSelfTest) {
     $savedPath = $env:PATH
     try {
         $env:PATH = "$stageBin;$env:SystemRoot\System32;$env:SystemRoot"
+
+        $compilerVersion = (& (Join-Path $stageBin 'avr-gcc.exe') '--version' | Select-Object -First 1 | Out-String).Trim()
+        if ($compilerVersion -notmatch 'StainlessC') {
+            throw ("Self-test: компилятор не идентифицирует себя как StainlessC (получено: '{0}')." -f $compilerVersion)
+        }
 
         # Прямой вызов avr-gcc.exe — так работает VS Code-расширение.
         & (Join-Path $stageBin 'avr-gcc.exe') '-mmcu=atmega328pb' '-Os' (Join-Path $StageDir 'examples\led_counter.scl') '-o' (Join-Path $testDir 'led_counter.elf')

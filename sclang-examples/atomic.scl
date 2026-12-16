@@ -7,6 +7,17 @@ volatile uint32_t ticks;
 volatile uint8_t source;
 volatile uint8_t level;
 
+struct Point {
+  int x;
+  int y;
+  void Init();
+};
+
+void Point::Init()
+{
+    self->x := 2345;
+}
+
 int main (void)
 {
   DDRE = 0x0F;
@@ -20,7 +31,7 @@ int main (void)
       level @= source;
 
       @critical {
-	PORTE = (uint8_t) (v ^ level);
+	      PORTE = (uint8_t) (v ^ level);
       }
     }
 }

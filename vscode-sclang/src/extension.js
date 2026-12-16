@@ -4,6 +4,7 @@ const vscode = require('vscode');
 const fs = require('fs');
 const path = require('path');
 const compiler = require('./compiler');
+const project = require('./project');
 const MCUS = require('./mcus');
 
 const PREFERRED_MCUS = [
@@ -22,6 +23,7 @@ let outputChannel;
 let diagnosticsCollection;
 let mcuStatusBar;
 let buildStatusBar;
+let projectStatusBar;
 let isBuilding = false;
 
 function getConfiguration(uri) {
@@ -45,6 +47,49 @@ function resolveSourceUri(argument) {
 function isBuildable(uri) {
     return uri && uri.scheme === 'file' &&
         compiler.SOURCE_EXTENSIONS.includes(path.extname(uri.fsPath).toLowerCase());
+}
+
+function pathIsDirectory(value) {
+    try {
+        return fs.statSync(value).isDirectory();
+    } catch (error) {
+        return false;
+    }
+}
+
+function projectFileNameFor(uri) {
+    const configured = getConfiguration(uri).get('projectFile');
+    return String(configured || project.PROJECT_FILE_NAME).trim() || project.PROJECT_FILE_NAME;
+}
+
+function findProjectForUri(uri) {
+    if (!uri || uri.scheme !== 'file') {
+        return undefined;
+    }
+    const workspaceFolder = vscode.workspace.getWorkspaceFolder(uri);
+    const startDirectory = pathIsDirectory(uri.fsPath)
+        ? uri.fsPath
+        : path.dirname(uri.fsPath);
+    return project.findProjectFile(
+        startDirectory,
+        projectFileNameFor(uri),
+        workspaceFolder ? workspaceFolder.uri.fsPath : undefined
+    );
+}
+
+function findWorkspaceProjectFile() {
+    const folders = vscode.workspace.workspaceFolders || [];
+    for (const folder of folders) {
+        const found = project.findProjectFile(
+            folder.uri.fsPath,
+            projectFileNameFor(folder.uri),
+            folder.uri.fsPath
+        );
+        if (found) {
+            return found;
+        }
+    }
+    return undefined;
 }
 
 function formatCommand(command, args) {
@@ -117,6 +162,18 @@ function updateStatusBars() {
     } else {
         buildStatusBar.hide();
     }
+
+    const projectFile = activeUri
+        ? findProjectForUri(activeUri)
+        : findWorkspaceProjectFile();
+    if (projectStatusBar) {
+        if (projectFile) {
+            projectStatusBar.show();
+        } else {
+            projectStatusBar.hide();
+        }
+    }
+    vscode.commands.executeCommand('setContext', 'sclang.projectAvailable', Boolean(projectFile));
 }
 
 function showSettingsAction() {
@@ -320,6 +377,302 @@ async function buildActive(argument) {
     }
 }
 
+async function buildProject(argument) {
+    if (isBuilding) {
+        vscode.window.showInformationMessage('SClang: a build is already running.');
+        return;
+    }
+
+    const argumentUri = argument instanceof vscode.Uri ? argument : undefined;
+    const activeUri = argumentUri || (vscode.window.activeTextEditor &&
+        vscode.window.activeTextEditor.document.uri.scheme === 'file'
+        ? vscode.window.activeTextEditor.document.uri
+        : undefined);
+
+    let startDirectory;
+    if (activeUri) {
+        startDirectory = pathIsDirectory(activeUri.fsPath)
+            ? activeUri.fsPath
+            : path.dirname(activeUri.fsPath);
+    } else if (vscode.workspace.workspaceFolders && vscode.workspace.workspaceFolders.length > 0) {
+        startDirectory = vscode.workspace.workspaceFolders[0].uri.fsPath;
+    }
+    if (!startDirectory) {
+        vscode.window.showErrorMessage(
+            'SClang: open a project folder or a source file first.'
+        );
+        return;
+    }
+
+    const baseUri = activeUri || vscode.Uri.file(startDirectory);
+    const config = getConfiguration(baseUri);
+    const projectFileName = projectFileNameFor(baseUri);
+    const workspaceFolder = vscode.workspace.getWorkspaceFolder(baseUri);
+    const manifestPath = project.findProjectFile(
+        startDirectory,
+        projectFileName,
+        workspaceFolder ? workspaceFolder.uri.fsPath : undefined
+    );
+    if (!manifestPath) {
+        vscode.window.showErrorMessage(
+            `SClang: ${projectFileName} not found for ${startDirectory}.`
+        );
+        return;
+    }
+
+    let manifest;
+    try {
+        manifest = project.loadManifest(manifestPath);
+    } catch (error) {
+        vscode.window.showErrorMessage(`SClang: ${error.message}`);
+        return;
+    }
+
+    const manifestUri = vscode.Uri.file(manifestPath);
+    const projectConfig = getConfiguration(manifestUri);
+    const projectWorkspace = vscode.workspace.getWorkspaceFolder(manifestUri);
+    const workspaceRoot = projectWorkspace ? projectWorkspace.uri.fsPath : undefined;
+    const projectDirectory = manifest.directory;
+    const toolchainPath = String(projectConfig.get('toolchainPath') || '').trim();
+    const msys2BinPath = String(projectConfig.get('msys2BinPath') || '').trim();
+    const mcu = manifest.mcu || projectConfig.get('mcu') || 'atmega328pb';
+    const optimization = manifest.optimization || projectConfig.get('optimization') || '-Os';
+    const extraFlags = [
+        ...(projectConfig.get('extraCompilerFlags') || []),
+        ...manifest.compilerFlags
+    ];
+    const generateHex = manifest.generateHex !== undefined
+        ? manifest.generateHex
+        : projectConfig.get('generateHex') !== false;
+
+    if (!toolchainPath) {
+        await reportMissingTool('(toolchain path is empty)', 'sclang.toolchainPath');
+        return;
+    }
+
+    const compilerPath = compiler.findTool(toolchainPath, 'avr-gcc');
+    const objcopyPath = compiler.findTool(toolchainPath, 'avr-objcopy');
+    if (!fs.existsSync(compilerPath)) {
+        await reportMissingTool(compilerPath, 'sclang.toolchainPath');
+        return;
+    }
+    if (generateHex && !fs.existsSync(objcopyPath)) {
+        await reportMissingTool(objcopyPath, 'sclang.toolchainPath');
+        return;
+    }
+
+    let sources;
+    try {
+        sources = project.expandSources(projectDirectory, manifest.sources);
+    } catch (error) {
+        vscode.window.showErrorMessage(`SClang: ${error.message}`);
+        return;
+    }
+
+    const outDir = compiler.resolveOutputDirectory(
+        manifest.outputDirectory !== undefined
+            ? manifest.outputDirectory
+            : projectConfig.get('outputDirectory'),
+        projectDirectory,
+        workspaceRoot
+    );
+    const objDir = path.join(outDir, 'obj');
+    const elfPath = path.join(outDir, `${manifest.outputName}.elf`);
+    const hexPath = path.join(outDir, `${manifest.outputName}.hex`);
+    const includeDirectories = manifest.includeDirectories
+        .map(directory => path.resolve(projectDirectory, directory));
+
+    try {
+        fs.mkdirSync(outDir, { recursive: true });
+    } catch (error) {
+        vscode.window.showErrorMessage(
+            `SClang: cannot create output directory ${outDir}: ${error.message}`
+        );
+        return;
+    }
+
+    outputChannel.clear();
+    outputChannel.appendLine(
+        `[SClang] project ${manifest.name}: ${sources.length} source(s) -> ${mcu} (${optimization})`
+    );
+    outputChannel.appendLine(`[SClang] project file: ${manifestPath}`);
+
+    diagnosticsCollection.clear();
+    isBuilding = true;
+    try {
+        await vscode.window.withProgress(
+            {
+                location: vscode.ProgressLocation.Notification,
+                title: `SClang: ${manifest.name} (${mcu})`,
+                cancellable: false
+            },
+            async progress => {
+                const environment = compiler.buildEnvironment(toolchainPath, msys2BinPath);
+                const objectPaths = [];
+                const compileOutput = { stdout: '', stderr: '' };
+                let failure = false;
+                let spawnError;
+
+                for (let index = 0; index < sources.length; index++) {
+                    const sourcePath = sources[index];
+                    const objectPath = path.join(
+                        objDir,
+                        project.getObjectRelativePath(projectDirectory, sourcePath)
+                    );
+                    objectPaths.push(objectPath);
+
+                    try {
+                        fs.mkdirSync(path.dirname(objectPath), { recursive: true });
+                    } catch (error) {
+                        failure = true;
+                        outputChannel.appendLine(
+                            `[SClang] cannot create ${objectPath}: ${error.message}`
+                        );
+                        break;
+                    }
+
+                    progress.report({
+                        message: `Compiling ${index + 1}/${sources.length}: ${path.basename(sourcePath)}`
+                    });
+                    const compileArgs = compiler.buildProjectCompileArguments({
+                        mcu,
+                        optimization,
+                        extraFlags,
+                        includeDirectories,
+                        outputPath: objectPath,
+                        sourcePath
+                    });
+                    outputChannel.appendLine(formatCommand(compilerPath, compileArgs));
+                    const compileResult = await compiler.runProcess(
+                        compilerPath,
+                        compileArgs,
+                        { cwd: projectDirectory, env: environment }
+                    );
+                    logProcessOutput(compileResult);
+                    compileOutput.stdout += compileResult.stdout || '';
+                    compileOutput.stderr += compileResult.stderr || '';
+                    if (compileResult.spawnError) {
+                        spawnError = compileResult.spawnError;
+                        failure = true;
+                        break;
+                    }
+                    if (compileResult.code !== 0) {
+                        failure = true;
+                    }
+                }
+
+                applyDiagnostics(compileOutput, projectDirectory);
+                if (spawnError) {
+                    await vscode.window.showErrorMessage(
+                        `SClang: cannot start ${compilerPath}: ${spawnError.message}`,
+                        showSettingsAction()
+                    );
+                    return;
+                }
+                if (failure) {
+                    outputChannel.show(true);
+                    vscode.window.showErrorMessage(
+                        'SClang: project build failed. See Problems and the SClang output channel.'
+                    );
+                    return;
+                }
+
+                progress.report({ message: 'Linking...' });
+                const linkArgs = compiler.buildProjectLinkArguments({
+                    mcu,
+                    optimization,
+                    extraFlags: manifest.linkerFlags,
+                    objectPaths,
+                    outputPath: elfPath
+                });
+                outputChannel.appendLine(formatCommand(compilerPath, linkArgs));
+                const linkResult = await compiler.runProcess(
+                    compilerPath,
+                    linkArgs,
+                    { cwd: projectDirectory, env: environment }
+                );
+                logProcessOutput(linkResult);
+                if (linkResult.spawnError) {
+                    await vscode.window.showErrorMessage(
+                        `SClang: cannot start ${compilerPath}: ${linkResult.spawnError.message}`,
+                        showSettingsAction()
+                    );
+                    return;
+                }
+                if (linkResult.code !== 0) {
+                    applyDiagnostics(linkResult, projectDirectory);
+                    outputChannel.show(true);
+                    vscode.window.showErrorMessage(
+                        'SClang: project link failed. See the SClang output channel.'
+                    );
+                    return;
+                }
+
+                if (generateHex) {
+                    progress.report({ message: 'Generating HEX...' });
+                    const objcopyArgs = [
+                        '-O', 'ihex',
+                        elfPath,
+                        hexPath
+                    ];
+                    outputChannel.appendLine(formatCommand(objcopyPath, objcopyArgs));
+                    const objcopyResult = await compiler.runProcess(
+                        objcopyPath,
+                        objcopyArgs,
+                        { cwd: projectDirectory, env: environment }
+                    );
+                    logProcessOutput(objcopyResult);
+                    if (objcopyResult.spawnError) {
+                        await vscode.window.showErrorMessage(
+                            `SClang: cannot start ${objcopyPath}: ${objcopyResult.spawnError.message}`,
+                            showSettingsAction()
+                        );
+                        return;
+                    }
+                    if (objcopyResult.code !== 0) {
+                        outputChannel.show(true);
+                        vscode.window.showErrorMessage(
+                            'SClang: avr-objcopy failed. See the SClang output channel.'
+                        );
+                        return;
+                    }
+                }
+
+                outputChannel.appendLine(`[SClang] ELF: ${elfPath}`);
+                if (generateHex) {
+                    outputChannel.appendLine(`[SClang] HEX: ${hexPath}`);
+                }
+                outputChannel.appendLine('[SClang] Project build finished.');
+
+                const actions = generateHex ? ['Open HEX'] : [];
+                vscode.window
+                    .showInformationMessage(
+                        `SClang: project build finished — ${manifest.name} (${mcu})`,
+                        ...actions
+                    )
+                    .then(async action => {
+                        if (action === 'Open HEX') {
+                            try {
+                                const document = await vscode.workspace.openTextDocument(
+                                    vscode.Uri.file(hexPath)
+                                );
+                                await vscode.window.showTextDocument(document, {
+                                    preview: true
+                                });
+                            } catch (error) {
+                                vscode.window.showErrorMessage(
+                                    `SClang: cannot open ${hexPath}: ${error.message}`
+                                );
+                            }
+                        }
+                    });
+            }
+        );
+    } finally {
+        isBuilding = false;
+    }
+}
+
 async function selectMcu(argument) {
     const sourceUri = resolveSourceUri(argument);
     const config = getConfiguration(sourceUri);
@@ -411,13 +764,22 @@ function activate(context) {
         vscode.StatusBarAlignment.Right,
         101
     );
+    projectStatusBar = vscode.window.createStatusBarItem(
+        vscode.StatusBarAlignment.Right,
+        102
+    );
+    projectStatusBar.text = '$(rocket) Project';
+    projectStatusBar.tooltip = 'SClang: build project (sclang.project.json)';
+    projectStatusBar.command = 'sclang.buildProject';
 
     context.subscriptions.push(
         outputChannel,
         diagnosticsCollection,
         mcuStatusBar,
         buildStatusBar,
+        projectStatusBar,
         vscode.commands.registerCommand('sclang.buildActive', buildActive),
+        vscode.commands.registerCommand('sclang.buildProject', buildProject),
         vscode.commands.registerCommand('sclang.selectMcu', selectMcu),
         vscode.commands.registerCommand('sclang.clean', cleanOutput),
         vscode.window.onDidChangeActiveTextEditor(updateStatusBars),

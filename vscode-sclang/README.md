@@ -18,11 +18,20 @@
   - собирает `.elf` и (по умолчанию) `.hex`;
   - показывает ошибки и предупреждения GCC в панели **Problems**;
   - пишет вывод сборки в канал **SClang**.
+- Команда **SClang: Build Project** для многопроектной сборки:
+  - читает манифест `sclang.project.json`;
+  - компилирует все исходники из манифеста и линкует их в один `.elf`;
+  - по умолчанию создаёт `.hex`;
+  - ошибки компиляции всех файлов попадают в **Problems**.
 - Выбор микроконтроллера из списка всех AVR8-устройств, поддерживаемых
   компилятором. По умолчанию выбран `atmega328pb`.
-- Кнопки в строке состояния: текущий МК и **Build**.
-- Быстрый запуск сборки: `Ctrl+Alt+B`, кнопка `▶` в заголовке файла `.scl`,
-  контекстное меню проводника или палитра команд.
+- Кнопки в строке состояния: текущий МК, **Build** и **Project** (последняя
+  появляется, когда найден `sclang.project.json`).
+- Быстрый запуск сборки одиночного файла: `Ctrl+Alt+B`, кнопка `▶` в
+  заголовке файла `.scl`, контекстное меню проводника или палитра команд.
+- Быстрый запуск сборки проекта: `Ctrl+Alt+Shift+B`, кнопка `$(rocket)` в
+  заголовке редактора, кнопка **Project** в строке состояния или палитра
+  команд.
 - Команда **SClang: Clean Build Output** удаляет `.elf`/`.hex` текущего файла.
 
 ## Требования
@@ -41,12 +50,12 @@
 Установить собранный `.vsix`:
 
 ```powershell
-code --install-extension C:\avrgc\vscode-sclang\sclang-0.3.0.vsix
+code --install-extension C:\avrgc\vscode-sclang\sclang-0.4.1.vsix
 ```
 
 Либо открыть VS Code → Extensions → `...` → **Install from VSIX...**.
 
-## Как собирать
+## Сборка одиночного файла
 
 1. Откройте файл `.scl`, `.sclang` или `.c`.
 2. Нажмите `Ctrl+Alt+B`, кнопку `▶` в строке состояния или выполните команду
@@ -62,6 +71,74 @@ code --install-extension C:\avrgc\vscode-sclang\sclang-0.3.0.vsix
 `.sclang` компилируются как C без дополнительных настроек. Компилятор SClang
 также распознаёт эти расширения напрямую.
 
+## Сборка проекта
+
+Для проекта из нескольких файлов (например, прошивки с `main.scl` и
+модулями) положите в корень проекта манифест `sclang.project.json`:
+
+```json
+{
+  "name": "msphoenix",
+  "mcu": "atmega328pb",
+  "sources": [
+    "msphoenix/*.scl"
+  ],
+  "includeDirectories": [
+    "msphoenix"
+  ],
+  "compilerFlags": [
+    "-std=gnu23",
+    "-funsigned-char",
+    "-funsigned-bitfields",
+    "-fpack-struct",
+    "-fshort-enums",
+    "-fno-strict-aliasing",
+    "-DNDEBUG",
+    "-ffunction-sections",
+    "-fdata-sections"
+  ],
+  "linkerFlags": [
+    "-mrelax",
+    "-Wl,--gc-sections"
+  ],
+  "outputDirectory": "build",
+  "outputName": "msphoenix",
+  "generateHex": true
+}
+```
+
+Затем откройте любой файл проекта и выполните **SClang: Build Project**
+(`Ctrl+Alt+Shift+B`, кнопка `$(rocket)` в заголовке, кнопка **Project** в
+строке состояния или палитра команд). Расширение:
+
+1. найдёт `sclang.project.json`, поднимаясь от открытого файла (или от
+   корня workspace) вверх;
+2. развернёт шаблоны `sources` относительно каталога манифеста;
+3. скомпилирует каждый исходник в `<outputDirectory>/obj/...` с флагами
+   `compilerFlags`;
+4. слинкует объектные файлы с флагами `linkerFlags` в
+   `<outputDirectory>/<outputName>.elf`;
+5. при `generateHex` создаст `<outputName>.hex`.
+
+### Поля манифеста
+
+| Поле | Обязательное | Описание |
+|---|---|---|
+| `sources` | да | Массив шаблонов исходников относительно каталога манифеста. Поддерживаются `*`, `?` и `**`. Каждый шаблон должен совпасть хотя бы с одним файлом. |
+| `name` | нет | Имя проекта для сообщений. По умолчанию — имя каталога манифеста. |
+| `mcu` | нет | МК для `-mmcu=`. Если не задан, берётся настройка `sclang.mcu`. |
+| `optimization` | нет | Флаг оптимизации. Если не задан, берётся настройка `sclang.optimization`. |
+| `includeDirectories` | нет | Каталоги для `-I` относительно каталога манифеста. |
+| `compilerFlags` | нет | Дополнительные флаги компиляции (передаются после настроечных). |
+| `linkerFlags` | нет | Флаги компоновки (`-mrelax`, `-Wl,--gc-sections`, ...). |
+| `outputDirectory` | нет | Каталог результатов. Если не задан, берётся настройка `sclang.outputDirectory`. |
+| `outputName` | нет | Имя итогового `.elf`/`.hex` без расширения. По умолчанию — `name`. |
+| `generateHex` | нет | Создавать ли HEX. Если не задан, берётся настройка `sclang.generateHex`. |
+
+Пути `sources`, `includeDirectories` и `outputDirectory` считаются от
+каталога манифеста; для `outputDirectory` также поддерживаются
+`${workspaceFolder}` и `${fileDirname}`.
+
 ## Настройки
 
 | Настройка | По умолчанию | Описание |
@@ -71,8 +148,9 @@ code --install-extension C:\avrgc\vscode-sclang\sclang-0.3.0.vsix
 | `sclang.mcu` | `atmega328pb` | Микроконтроллер для `-mmcu=`. |
 | `sclang.optimization` | `-Os` | Уровень оптимизации. |
 | `sclang.extraCompilerFlags` | `[]` | Дополнительные флаги, например `-DF_CPU=16000000UL`. |
-| `sclang.outputDirectory` | `build` | Каталог результатов. Относительный путь считается от каталога исходника; поддерживаются `${workspaceFolder}` и `${fileDirname}`. |
+| `sclang.outputDirectory` | `build` | Каталог результатов. Относительный путь считается от каталога исходника (или каталога манифеста для проекта); поддерживаются `${workspaceFolder}` и `${fileDirname}`. |
 | `sclang.generateHex` | `true` | Создавать ли Intel HEX вместе с ELF. |
+| `sclang.projectFile` | `sclang.project.json` | Имя манифеста многопроектной сборки. |
 
 ## Заголовки AVR
 
@@ -83,8 +161,9 @@ code --install-extension C:\avrgc\vscode-sclang\sclang-0.3.0.vsix
 
 ## Ограничения
 
-- Сборка рассчитана на одиночный исходный файл (скетч). Для многопроектных
-  сборок используйте `avr-gcc` и Makefile.
+- **Build Active File** рассчитан на одиночный исходный файл (скетч).
+  Для многопроектной сборки используйте **Build Project** и
+  `sclang.project.json`.
 - Расширение не прошивает МК и не содержит встроенного симулятора.
 - Языковой режим SClang не заменяет IntelliSense C/C++; он отвечает за
   подсветку и сборку.

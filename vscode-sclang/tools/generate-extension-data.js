@@ -58,7 +58,7 @@ const cGrammar = JSON.parse(fs.readFileSync(cGrammarPath, 'utf8'));
 const sclangRules = {
     'sclang-critical': {
         name: 'keyword.control.critical.sclang',
-        match: '@critical\\b(?=\\s*\\{)'
+        match: '@critical\\b'
     },
     'sclang-atomic-store': {
         name: 'keyword.operator.assignment.atomic.sclang',

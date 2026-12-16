@@ -1,8 +1,8 @@
 {
   "name": "sclang",
   "displayName": "SClang",
-  "description": "SClang (StainlessClang) language support for VS Code: syntax highlighting and one-click AVR builds.",
-  "version": "0.3.0",
+  "description": "SClang (StainlessClang) language support for VS Code: syntax highlighting, one-click AVR builds and multi-file project builds.",
+  "version": "0.4.1",
   "publisher": "sclang",
   "license": "MIT",
   "engines": {
@@ -25,6 +25,7 @@
     "onLanguage:c",
     "onLanguage:cpp",
     "onCommand:sclang.buildActive",
+    "onCommand:sclang.buildProject",
     "onCommand:sclang.selectMcu",
     "onCommand:sclang.clean"
   ],
@@ -68,6 +69,12 @@
         "icon": "$(play)"
       },
       {
+        "command": "sclang.buildProject",
+        "title": "Build Project",
+        "category": "SClang",
+        "icon": "$(rocket)"
+      },
+      {
         "command": "sclang.selectMcu",
         "title": "Select MCU",
         "category": "SClang"
@@ -85,6 +92,11 @@
           "command": "sclang.buildActive",
           "when": "resourceLangId == sclang",
           "group": "navigation@1"
+        },
+        {
+          "command": "sclang.buildProject",
+          "when": "sclang.projectAvailable",
+          "group": "navigation@2"
         }
       ],
       "editor/context": [
@@ -107,6 +119,11 @@
         "command": "sclang.buildActive",
         "key": "ctrl+alt+b",
         "when": "editorLangId == sclang || editorLangId == c"
+      },
+      {
+        "command": "sclang.buildProject",
+        "key": "ctrl+alt+shift+b",
+        "when": "editorLangId == sclang || editorLangId == c || editorLangId == cpp"
       }
     ],
     "configuration": {
@@ -164,6 +181,12 @@
           "default": true,
           "scope": "resource",
           "description": "Generate an Intel HEX file in addition to the ELF file."
+        },
+        "sclang.projectFile": {
+          "type": "string",
+          "default": "sclang.project.json",
+          "scope": "resource",
+          "description": "Name of the multi-file project manifest. The extension searches for it upwards from the current file or workspace folder."
         }
       }
     }

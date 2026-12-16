@@ -1,5 +1,19 @@
 # Change Log
 
+## 0.4.1
+
+- Highlight `@critical` even when the opening `{` is on the next line
+  (the grammar previously required `{` on the same line).
+
+## 0.4.0
+
+- Add multi-file project builds: command **SClang: Build Project**, the
+  `sclang.project.json` manifest, a **Project** status bar button and a
+  title-bar button.
+- Compile all project sources, link them into one ELF, and optionally
+  generate HEX; diagnostics from all compile steps go to **Problems**.
+- Add the `sclang.projectFile` setting.
+
 ## 0.3.0
 
 - Rename the SClang implicit receiver from `this` to `self`.

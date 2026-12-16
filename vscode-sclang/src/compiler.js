@@ -156,6 +156,46 @@ function buildCompilerArguments(options) {
     ];
 }
 
+function buildProjectCompileArguments(options) {
+    const {
+        mcu,
+        optimization,
+        extraFlags,
+        includeDirectories,
+        outputPath,
+        sourcePath
+    } = options;
+    return [
+        '-x', 'c',
+        `-mmcu=${mcu}`,
+        optimization,
+        '-Wall',
+        '-fsclang',
+        '-fdiagnostics-color=never',
+        ...(includeDirectories || []).map(directory => `-I${directory}`),
+        ...(extraFlags || []),
+        '-c', sourcePath,
+        '-o', outputPath
+    ];
+}
+
+function buildProjectLinkArguments(options) {
+    const {
+        mcu,
+        optimization,
+        extraFlags,
+        objectPaths,
+        outputPath
+    } = options;
+    return [
+        `-mmcu=${mcu}`,
+        optimization,
+        ...(extraFlags || []),
+        ...(objectPaths || []),
+        '-o', outputPath
+    ];
+}
+
 module.exports = {
     SOURCE_EXTENSIONS,
     findTool,
@@ -164,5 +204,7 @@ module.exports = {
     parseDiagnostics,
     resolveOutputDirectory,
     getOutputPaths,
-    buildCompilerArguments
+    buildCompilerArguments,
+    buildProjectCompileArguments,
+    buildProjectLinkArguments
 };

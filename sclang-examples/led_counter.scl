@@ -18,6 +18,9 @@ int main(void)
 {
     DDRE = 0x0F;
     struct Counter counter = { .value = 0 };
+    struct Counter xc;
+    xc.add(2);
+
 
     for (;;) {
         int value = counter.add(1);

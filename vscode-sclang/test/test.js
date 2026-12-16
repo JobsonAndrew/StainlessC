@@ -2,10 +2,12 @@
 
 const assert = require('assert');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const vsctm = require('vscode-textmate');
 const oniguruma = require('vscode-oniguruma');
 const compiler = require('../src/compiler');
+const project = require('../src/project');
 const MCUS = require('../src/mcus');
 
 const extensionRoot = path.resolve(__dirname, '..');
@@ -66,8 +68,99 @@ function testCompilerHelpers() {
     assert.ok(args.includes('-fsclang'));
     assert.ok(args.includes('-DF_CPU=16000000UL'));
     assert.strictEqual(args[args.length - 1], 'main.scl');
+
+    const projectCompileArgs = compiler.buildProjectCompileArguments({
+        mcu: 'atmega328pb',
+        optimization: '-Os',
+        extraFlags: ['-DFOO=1'],
+        includeDirectories: ['C:\\proj\\include', 'C:\\proj\\src'],
+        outputPath: 'build\\obj\\main.o',
+        sourcePath: 'C:\\proj\\src\\main.scl'
+    });
+    assert.ok(projectCompileArgs.includes('-c'));
+    assert.ok(projectCompileArgs.includes('-IC:\\proj\\include'));
+    assert.ok(projectCompileArgs.includes('-IC:\\proj\\src'));
+    assert.ok(projectCompileArgs.includes('-DFOO=1'));
+    assert.strictEqual(projectCompileArgs[projectCompileArgs.length - 1], 'build\\obj\\main.o');
+    assert.ok(projectCompileArgs.includes('C:\\proj\\src\\main.scl'));
+
+    const linkArgs = compiler.buildProjectLinkArguments({
+        mcu: 'atmega328pb',
+        optimization: '-Os',
+        extraFlags: ['-mrelax', '-Wl,--gc-sections'],
+        objectPaths: ['build\\obj\\a.o', 'build\\obj\\b.o'],
+        outputPath: 'build\\firmware.elf'
+    });
+    assert.ok(!linkArgs.includes('-x'));
+    assert.ok(linkArgs.includes('-mrelax'));
+    assert.ok(linkArgs.includes('-Wl,--gc-sections'));
+    assert.ok(linkArgs.includes('build\\obj\\a.o'));
+    assert.ok(linkArgs.includes('build\\obj\\b.o'));
+    assert.strictEqual(linkArgs[linkArgs.length - 1], 'build\\firmware.elf');
     assert.ok(MCUS.length > 300);
     assert.ok(MCUS.includes('atmega328pb'));
+}
+
+function testProjectHelpers() {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'sclang-project-'));
+    try {
+        const srcDir = path.join(tempRoot, 'src');
+        fs.mkdirSync(path.join(srcDir, 'sub'), { recursive: true });
+        fs.writeFileSync(path.join(srcDir, 'main.scl'), '');
+        fs.writeFileSync(path.join(srcDir, 'sub', 'extra.scl'), '');
+        fs.writeFileSync(path.join(tempRoot, 'sclang.project.json'), JSON.stringify({
+            name: 'testproject',
+            sources: ['src/**/*.scl'],
+            includeDirectories: ['src'],
+            compilerFlags: ['-DFOO=1', '-DBAR'],
+            linkerFlags: ['-mrelax'],
+            outputName: 'firmware'
+        }));
+
+        assert.ok(project.matchesPattern('src/main.scl', 'src/*.scl'));
+        assert.ok(!project.matchesPattern('src/sub/extra.scl', 'src/*.scl'));
+        assert.ok(project.matchesPattern('src/main.scl', 'src/**/*.scl'));
+        assert.ok(project.matchesPattern('src/sub/extra.scl', 'src/**/*.scl'));
+
+        const found = project.findProjectFile(srcDir, 'sclang.project.json', tempRoot);
+        assert.strictEqual(found, path.resolve(tempRoot, 'sclang.project.json'));
+        assert.strictEqual(
+            project.findProjectFile(path.join(srcDir, 'sub'), undefined, tempRoot),
+            path.resolve(tempRoot, 'sclang.project.json')
+        );
+        assert.strictEqual(
+            project.findProjectFile(tempRoot, 'missing.json', tempRoot),
+            undefined
+        );
+
+        const manifest = project.loadManifest(found);
+        assert.strictEqual(manifest.name, 'testproject');
+        assert.strictEqual(manifest.outputName, 'firmware');
+        assert.deepStrictEqual(manifest.compilerFlags, ['-DFOO=1', '-DBAR']);
+        assert.deepStrictEqual(manifest.linkerFlags, ['-mrelax']);
+
+        const sources = project.expandSources(manifest.directory, manifest.sources);
+        assert.strictEqual(sources.length, 2);
+        assert.ok(sources.some(file => file.endsWith(path.join('src', 'main.scl'))));
+        assert.ok(sources.some(file => file.endsWith(path.join('src', 'sub', 'extra.scl'))));
+        assert.throws(
+            () => project.expandSources(manifest.directory, ['src/*.c']),
+            /No source files match/
+        );
+        assert.throws(
+            () => project.normalizeManifest({}, path.join(tempRoot, 'sclang.project.json')),
+            /non-empty "sources"/
+        );
+        assert.strictEqual(
+            project.getObjectRelativePath(
+                manifest.directory,
+                path.join(srcDir, 'sub', 'extra.scl')
+            ),
+            'src/sub/extra.o'
+        );
+    } finally {
+        fs.rmSync(tempRoot, { recursive: true, force: true });
+    }
 }
 
 async function loadGrammar() {
@@ -150,6 +243,12 @@ async function testAtomicHighlighting() {
         '@critical',
         'keyword.control.critical.sclang',
         '@critical should be highlighted as a critical section keyword'
+    );
+    assertTokenHasScope(
+        tokenTexts(grammar, '  @critical'),
+        '@critical',
+        'keyword.control.critical.sclang',
+        '@critical should be highlighted even when { is on the next line'
     );
 }
 
@@ -241,6 +340,7 @@ async function testGrammar() {
 
 (async () => {
     testCompilerHelpers();
+    testProjectHelpers();
     await testGrammar();
     await testAtomicHighlighting();
     await testNestedSelfHighlighting();

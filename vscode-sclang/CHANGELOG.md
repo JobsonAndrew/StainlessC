@@ -1,5 +1,26 @@
 # Change Log
 
+## 0.9.3
+
+- Port the VS Code extension features from the macOS branch:
+  - add `sclang-format` support, including the **StainlessC: Format Document**
+    command, `Format Document` provider for `.scl`/`.sclang`, and `Format on
+    Save`;
+  - generate a raw `.bin` file next to `.hex`, controlled by
+    `sclang.generateBin` and the manifest field `generateBin`;
+  - add **StainlessC: Rebuild Firmware** and
+    **StainlessC: Run in AVR-GDB Simulator** commands;
+  - add keybindings for rebuild, simulator, build-and-flash and flash-HEX;
+  - resolve an empty `sclang.toolchainPath` to the platform default and expand
+    `~`;
+  - find the bundled AVR-GDB on macOS and use platform-appropriate serial port
+    examples;
+  - explain the Workspace Trust requirement for simulator debugging.
+- The Windows StainlessC Toolchain 0.9.3 now ships `sclang-format` (a
+  StainlessC-aware wrapper around clang-format 23.1.8) and its bundled style
+  file, so formatting works on Windows as well as macOS.
+- Update extension documentation and tests for the new commands and outputs.
+
 ## 0.9.2
 
 - Add [THIRD-PARTY-NOTICES.md](https://github.com/JobsonAndrew/StainlessC/blob/v0.9.2/THIRD-PARTY-NOTICES.md) with the component

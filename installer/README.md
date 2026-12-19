@@ -1,8 +1,9 @@
 # Установщик StainlessC Toolchain
 
-`StainlessC-Toolchain-0.9.2-setup.exe` — установщик Windows для AVR8-тулчейна
+`StainlessC-Toolchain-0.9.3-setup.exe` — установщик Windows для AVR8-тулчейна
 **StainlessC Toolchain**: компилятор StainlessC на базе GCC 16.2.0 + Binutils
-2.47 + AVR-LibC 2.3.2 + AVRDUDE 8.3 + AVR-GDB 17.2, собранный Inno Setup.
+2.47 + AVR-LibC 2.3.2 + AVRDUDE 8.3 + AVR-GDB 17.2 + clang-format 23.1.8,
+собранный Inno Setup.
 
 StainlessC — независимый форк GCC 16.2.0, а не GNU GCC. Лицензии компонентов,
 исходный код и предложение исходников описаны в
@@ -26,6 +27,10 @@ StainlessC — независимый форк GCC 16.2.0, а не GNU GCC. Ли
   `sclang-avrdude.cmd`.
 - Добавляет AVR-GDB 17.2 (`bin\avr-gdb.exe`) с поддержкой симулятора AVR —
   отладка работает без Atmel Studio и Microchip XC8.
+- Добавляет `sclang-format` — обёртку над clang-format 23.1.8, которая
+  сохраняет операторы StainlessC при форматировании. Устанавливаются
+  `bin\sclang-format.exe`, статический `libexec\sclang-format\clang-format.exe`
+  и стиль `share\sclang-format\.clang-format`.
 - Добавляет `README.txt`, `docs/`, `examples/`, `licenses/` (включая
   `THIRD-PARTY-NOTICES.md`) и `sclang-env.cmd`.
 - По умолчанию (задача «Добавить каталог bin тулчейна в системный PATH»)
@@ -76,8 +81,8 @@ cd C:\avrgc
 powershell -NoProfile -ExecutionPolicy Bypass -File .\installer\build-installer.ps1
 ```
 
-Результат: `installer\dist\StainlessC-Toolchain-0.9.2-setup.exe` и файл
-`StainlessC-Toolchain-0.9.2-setup.exe.sha256`.
+Результат: `installer\dist\StainlessC-Toolchain-0.9.3-setup.exe` и файл
+`StainlessC-Toolchain-0.9.3-setup.exe.sha256`.
 
 Собранный установщик и его SHA-256 уже добавлены в репозиторий
 (`installer/dist/`). При пересборке они перезаписываются.
@@ -100,8 +105,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\installer\build-installer.
 Во время сборки выполняется self-test: staging-тулчейн собирает
 `examples\led_counter.scl` и `examples\atomic.scl` при `PATH`, в котором нет
 `C:\msys64\usr\bin`, проверяет `avrdude -c dryrun` на полученном HEX, а также
-`avr-gdb -batch -ex "target sim"`. Это проверяет переносимость, наличие
-runtime DLL, обёрток, AVRDUDE и AVR-GDB.
+`avr-gdb -batch -ex "target sim"`. Отдельно проверяется `sclang-format`:
+версия, идемпотентное форматирование `atomic.scl` и сборка отформатированного
+файла. Это проверяет переносимость, наличие runtime DLL, обёрток, AVRDUDE,
+AVR-GDB и форматтера.
 
 ## Файлы
 
@@ -115,14 +122,19 @@ runtime DLL, обёрток, AVRDUDE и AVR-GDB.
 - `toolchain-README.txt` — README, который попадёт в установленный тулчейн.
 - `licenses-README.txt` — пояснение по лицензиям компонентов;
   `THIRD-PARTY-NOTICES.md` (из корня репозитория) — лицензии и предложение
-  исходников, копируется в `licenses\THIRD-PARTY-NOTICES.md`.
+  исходников, копируется в `licenses\THIRD-PARTY-NOTICES.md`;
+- `tools/sclang-format.cpp` — исходник обёртки `sclang-format`;
+  `tools/install-sclang-format.ps1` — установка форматтера в существующий
+  тулчейн;
+- `vendor/sclang-format/` — статический `clang-format.exe` 23.1.8, собранная
+  обёртка, стиль и лицензия LLVM.
 
 Для сборки установщика не требуется установленный Atmel Studio/Microchip XC8:
 AVR-GDB берётся из `vendor\gdb`.
 
 ## Примечания
 
-- Версия установщика — `0.9.2`, базовая версия GCC — `16.2.0`. При изменении версии
+- Версия установщика — `0.9.3`, базовая версия GCC — `16.2.0`. При изменении версии
   обновите `#define MyAppVersion` в `sclang-toolchain.iss`, README и
   `README.txt`.
 - Установщик требует прав администратора (запись в `C:\sclang-toolchain` по

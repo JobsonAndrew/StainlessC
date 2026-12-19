@@ -32,6 +32,7 @@ StainlessC. Тексты лицензий и уведомления об авт�
 | AVR-LibC 2.3.2 | BSD-подобная лицензия AVR-LibC | <https://www.nongnu.org/avr-libc/> |
 | AVRDUDE 8.3 | GPLv2 | <https://github.com/avrdudes/avrdude> |
 | AVR-GDB 17.2 | GPLv3 | <https://sourceware.org/git/binutils-gdb.git> |
+| clang-format 23.1.8 (статическая сборка для Windows) и обёртка `sclang-format` | Apache-2.0 с LLVM Exception; исходник обёртки — этот репозиторий | <https://github.com/llvm/llvm-project>; <https://github.com/cpp-linter/clang-tools-static-binaries>; `installer/tools/sclang-format.cpp` |
 | MSYS2 runtime | GPLv2+ с исключениями Cygwin/MSYS2 | см. `licenses/MSYS2-runtime-COPYING.txt` в установленном тулчейне |
 | GMP, MPFR, MPC, ISL | LGPL/GPL | <https://gmplib.org/>, <https://www.mpfr.org/>, <https://www.multiprecision.org/>, <https://repo.or.cz/isl.git> |
 | Расширение VS Code | MIT; часть грамматики основана на vscode-cpp-tools (MIT) | см. `vscode-sclang/NOTICE.md` |
@@ -39,7 +40,7 @@ StainlessC. Тексты лицензий и уведомления об авт�
 ## Соответствующий исходный код
 
 Исходный код этой версии StainlessC доступен в репозитории
-<https://github.com/JobsonAndrew/StainlessC>, тег `v0.9.2`. В репозитории
+<https://github.com/JobsonAndrew/StainlessC>, тег `v0.9.3`. В репозитории
 находится полное дерево исходников GCC 16.2.0 с изменениями StainlessC, а
 также исходники расширения, установщика, обёрток и примеров.
 
@@ -52,7 +53,7 @@ StainlessC. Тексты лицензий и уведомления об авт�
 бинарной сборки.
 
 Высокоуровневое описание изменений StainlessC находится в
-<https://github.com/JobsonAndrew/StainlessC/blob/v0.9.2/STAINLESSC.md> и
-<https://github.com/JobsonAndrew/StainlessC/blob/v0.9.2/STAINLESSC-DIFFERENCES.md>.
+<https://github.com/JobsonAndrew/StainlessC/blob/v0.9.3/STAINLESSC.md> и
+<https://github.com/JobsonAndrew/StainlessC/blob/v0.9.3/STAINLESSC-DIFFERENCES.md>.
 Тексты лицензий компонентов и дополнительные сведения приведены в `licenses/`
 установленного тулчейна и в `installer/licenses-README.txt` репозитория.

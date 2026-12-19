@@ -23,13 +23,14 @@ const connection = createConnection(ProposedFeatures.all);
 const documents = new TextDocuments(TextDocument);
 
 const DEFAULT_SETTINGS = {
-    toolchainPath: 'C:\\sclang-toolchain',
+    toolchainPath: '',
     msys2BinPath: 'C:\\msys64\\usr\\bin',
     mcu: 'atmega328pb',
     optimization: '-Os',
     extraCompilerFlags: [],
     outputDirectory: 'build',
     generateHex: true,
+    generateBin: true,
     projectFile: 'sclang.project.json'
 };
 
@@ -569,11 +570,7 @@ async function validateDocument(document, generation) {
     if (state.generation !== generation) {
         return;
     }
-    const toolchainPath = String(settings.toolchainPath || '').trim();
-    if (!toolchainPath) {
-        clearDocumentDiagnostics(document.uri);
-        return;
-    }
+    const toolchainPath = compiler.resolveToolchainPath(settings.toolchainPath);
     const compilerPath = compiler.findTool(toolchainPath, 'avr-gcc');
     if (!fs.existsSync(compilerPath)) {
         clearDocumentDiagnostics(document.uri);

@@ -12,21 +12,26 @@ const model = require('../server/sclangModel');
 const { SourceIndex } = require('../server/workspaceIndex');
 const { parseResults } = require('../src/mi');
 const avrdude = require('../src/avrdude');
+const formatter = require('../src/formatter');
 const projectTemplate = require('../src/projectTemplate');
 const MCUS = require('../src/mcus');
 
 const extensionRoot = path.resolve(__dirname, '..');
 
 function testCompilerHelpers() {
+    const workDir = process.platform === 'win32'
+        ? 'C:\\work'
+        : path.join(os.tmpdir(), 'sclang-work');
+    const workFile = path.join(workDir, 'main.c');
     const sample = [
-        String.raw`C:\work\main.c:12:5: error: expected ';' before '}' token`,
-        String.raw`C:\work\main.c:20:4: warning: unused variable 'x' [-Wunused-variable]`,
-        String.raw`C:\work\main.c:3:2: note: declared here`,
+        `${workFile}:12:5: error: expected ';' before '}' token`,
+        `${workFile}:20:4: warning: unused variable 'x' [-Wunused-variable]`,
+        `${workFile}:3:2: note: declared here`,
         'In file included from main.c:1:',
-        String.raw`main.c:5:2: fatal error: avr/io.h: No such file or directory`
+        'main.c:5:2: fatal error: avr/io.h: No such file or directory'
     ].join('\n');
 
-    const diagnostics = compiler.parseDiagnostics(sample, 'C:\\work');
+    const diagnostics = compiler.parseDiagnostics(sample, workDir);
     assert.strictEqual(diagnostics.length, 4);
     assert.strictEqual(diagnostics[0].severity, 'error');
     assert.strictEqual(diagnostics[0].line, 12);
@@ -38,26 +43,50 @@ function testCompilerHelpers() {
     assert.ok(path.isAbsolute(diagnostics[0].file));
     assert.ok(diagnostics[0].file.endsWith(path.join('work', 'main.c')));
 
+    assert.strictEqual(compiler.expandHome(''), '');
+    assert.strictEqual(compiler.expandHome('~'), os.homedir());
+    assert.strictEqual(compiler.expandHome('~/sclang-toolchain'), path.join(os.homedir(), 'sclang-toolchain'));
+    assert.strictEqual(compiler.resolveToolchainPath(''), compiler.defaultToolchainPath());
+    assert.strictEqual(compiler.resolveToolchainPath('~/custom-toolchain'), path.join(os.homedir(), 'custom-toolchain'));
+    assert.strictEqual(compiler.resolveToolchainPath('/opt/sclang-toolchain'), '/opt/sclang-toolchain');
+    if (process.platform === 'win32') {
+        assert.strictEqual(compiler.defaultToolchainPath(), 'C:\\sclang-toolchain');
+    } else {
+        assert.strictEqual(compiler.defaultToolchainPath(), path.join(os.homedir(), 'sclang-toolchain'));
+    }
+
+    const sourceDir = path.join(os.tmpdir(), 'sclang-work');
+    const workspaceDir = path.join(os.tmpdir(), 'sclang-project');
     assert.strictEqual(
-        compiler.resolveOutputDirectory('build', 'C:\\work', 'C:\\project'),
-        path.join('C:\\work', 'build')
+        compiler.resolveOutputDirectory('build', sourceDir, workspaceDir),
+        path.join(sourceDir, 'build')
     );
     assert.strictEqual(
-        compiler.resolveOutputDirectory('${workspaceFolder}/out', 'C:\\work', 'C:\\project'),
-        path.join('C:\\project', 'out')
+        compiler.resolveOutputDirectory('${workspaceFolder}/out', sourceDir, workspaceDir),
+        path.join(workspaceDir, 'out')
     );
     assert.strictEqual(
-        compiler.resolveOutputDirectory('${fileDirname}/out', 'C:\\work', 'C:\\project'),
-        path.join('C:\\work', 'out')
+        compiler.resolveOutputDirectory('${fileDirname}/out', sourceDir, workspaceDir),
+        path.join(sourceDir, 'out')
     );
 
     const outputs = compiler.getOutputPaths(
-        'C:\\work\\main.scl',
+        path.join(sourceDir, 'main.scl'),
         '${workspaceFolder}/build',
-        'C:\\project'
+        workspaceDir
     );
-    assert.strictEqual(outputs.elfPath, path.join('C:\\project', 'build', 'main.elf'));
-    assert.strictEqual(outputs.hexPath, path.join('C:\\project', 'build', 'main.hex'));
+    assert.strictEqual(outputs.elfPath, path.join(workspaceDir, 'build', 'main.elf'));
+    assert.strictEqual(outputs.hexPath, path.join(workspaceDir, 'build', 'main.hex'));
+    assert.strictEqual(outputs.binPath, path.join(workspaceDir, 'build', 'main.bin'));
+
+    assert.deepStrictEqual(
+        compiler.buildObjcopyArguments('ihex', 'app.elf', 'app.hex'),
+        ['-O', 'ihex', 'app.elf', 'app.hex']
+    );
+    assert.deepStrictEqual(
+        compiler.buildObjcopyArguments('binary', 'app.elf', 'app.bin'),
+        ['-O', 'binary', 'app.elf', 'app.bin']
+    );
 
     const args = compiler.buildCompilerArguments({
         mcu: 'atmega328pb',
@@ -246,13 +275,17 @@ function testProjectTemplate() {
     assert.deepStrictEqual(manifest.includeDirectories, ['src']);
     assert.ok(manifest.compilerFlags.includes('-DF_CPU=16000000UL'));
     assert.strictEqual(manifest.generateHex, true);
+    assert.strictEqual(manifest.generateBin, true);
 
     const source = projectTemplate.createMainSource();
     assert.ok(source.includes('Blink_t::init'));
     assert.ok(source.includes('Blink_t::toggle'));
     assert.ok(source.includes('self->port'));
     assert.ok(source.includes('_delay_ms(500)'));
-    assert.ok(projectTemplate.createReadme({ name: 'My Project' }).includes('Build Project'));
+    const readme = projectTemplate.createReadme({ name: 'My Project' });
+    assert.ok(readme.includes('Build Project'));
+    assert.ok(readme.includes('.bin'));
+    assert.ok(readme.includes('Run in AVR-GDB Simulator'));
     assert.strictEqual(projectTemplate.createGitignore(), 'build/\n');
 }
 
@@ -317,6 +350,19 @@ function testProjectHelpers() {
         assert.throws(
             () => project.normalizeManifest({}, path.join(tempRoot, 'sclang.project.json')),
             /non-empty "sources"/
+        );
+        const binaryManifest = project.normalizeManifest(
+            { sources: ['src/*.scl'], generateHex: false, generateBin: true },
+            path.join(tempRoot, 'sclang.project.json')
+        );
+        assert.strictEqual(binaryManifest.generateHex, false);
+        assert.strictEqual(binaryManifest.generateBin, true);
+        assert.throws(
+            () => project.normalizeManifest(
+                { sources: ['src/*.scl'], generateBin: 'yes' },
+                path.join(tempRoot, 'sclang.project.json')
+            ),
+            /"generateBin" must be a boolean/
         );
         assert.strictEqual(
             project.getObjectRelativePath(
@@ -505,6 +551,96 @@ async function testGrammar() {
     assert.ok(injection.injectionSelector.includes('source.cpp'));
 }
 
+function testBuildEnvironment(toolchainPath) {
+    const msys2BinPath = process.platform === 'win32'
+        ? (process.env.MSYS2_BIN || 'C:\\msys64\\usr\\bin')
+        : '';
+    return compiler.buildEnvironment(toolchainPath, msys2BinPath);
+}
+
+async function testBuildOutputGeneration() {
+    const toolchainPath = compiler.resolveToolchainPath('');
+    const compilerPath = compiler.findTool(toolchainPath, 'avr-gcc');
+    const objcopyPath = compiler.findTool(toolchainPath, 'avr-objcopy');
+    if (!fs.existsSync(compilerPath) || !fs.existsSync(objcopyPath)) {
+        console.log('Skipping build output generation test: StainlessC toolchain not found.');
+        return;
+    }
+
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sclang-build-output-'));
+    try {
+        const sourcePath = path.join(tempDir, 'main.scl');
+        const elfPath = path.join(tempDir, 'main.elf');
+        const hexPath = path.join(tempDir, 'main.hex');
+        const binPath = path.join(tempDir, 'main.bin');
+        fs.writeFileSync(sourcePath, 'int main(void) { return 0; }\n');
+
+        const environment = testBuildEnvironment(toolchainPath);
+        const compile = await compiler.runProcess(
+            compilerPath,
+            compiler.buildCompilerArguments({
+                mcu: 'atmega328pb',
+                optimization: '-Os',
+                extraFlags: [],
+                outputPath: elfPath,
+                sourcePath
+            }),
+            { cwd: tempDir, env: environment }
+        );
+        assert.strictEqual(compile.code, 0, compile.stderr);
+
+        for (const [format, outputPath] of [['ihex', hexPath], ['binary', binPath]]) {
+            const result = await compiler.runProcess(
+                objcopyPath,
+                compiler.buildObjcopyArguments(format, elfPath, outputPath),
+                { cwd: tempDir, env: environment }
+            );
+            assert.strictEqual(result.code, 0, result.stderr);
+            assert.ok(fs.existsSync(outputPath), `${format} output must exist`);
+            assert.ok(fs.statSync(outputPath).size > 0, `${format} output must not be empty`);
+        }
+    } finally {
+        fs.rmSync(tempDir, { recursive: true, force: true });
+    }
+}
+
+async function testFormatter() {
+    const input = 'stdin support for the formatter';
+    const echoScript = "process.stdin.on('data', d => process.stdout.write(d));";
+    const echo = await compiler.runProcess(process.execPath, ['-e', echoScript], {
+        input
+    });
+    assert.strictEqual(echo.code, 0);
+    assert.strictEqual(echo.stdout, input);
+
+    const toolchainPath = compiler.resolveToolchainPath('');
+    const formatterPath = compiler.findTool(toolchainPath, 'sclang-format');
+    if (!fs.existsSync(formatterPath)) {
+        console.log(`Skipping sclang-format integration test: ${formatterPath} not found.`);
+        return;
+    }
+
+    const source = 'int main(void){int x = 0;x := 1;@critical {x @+= 1;}return x;}\n';
+    const result = await formatter.formatText(source, {
+        toolchainPath,
+        env: testBuildEnvironment(toolchainPath),
+        cwd: os.tmpdir()
+    });
+    assert.ok(result.ok, result.stderr);
+    assert.ok(result.text.includes('x := 1;'), 'atomic store must survive formatting');
+    assert.ok(result.text.includes('@critical'), '@critical must survive formatting');
+    assert.ok(result.text.includes('x @+= 1;'), 'atomic read-modify-write must survive formatting');
+    assert.ok(!result.text.includes('SCLANG_FMT_'), 'no formatter placeholders may leak');
+
+    const second = await formatter.formatText(result.text, {
+        toolchainPath,
+        env: testBuildEnvironment(toolchainPath),
+        cwd: os.tmpdir()
+    });
+    assert.ok(second.ok, second.stderr);
+    assert.strictEqual(second.text, result.text);
+}
+
 (async () => {
     testCompilerHelpers();
     testProjectHelpers();
@@ -512,6 +648,8 @@ async function testGrammar() {
     testDebugProtocolHelpers();
     testAvrdudeHelpers();
     testProjectTemplate();
+    await testBuildOutputGeneration();
+    await testFormatter();
     await testGrammar();
     await testAtomicHighlighting();
     await testNestedSelfHighlighting();

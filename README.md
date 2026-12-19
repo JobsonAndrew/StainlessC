@@ -155,23 +155,25 @@ C:\sclang-toolchain\bin\sclang-objcopy.cmd -O ihex system_timer.elf system_timer
 - [sclang-tests/](sclang-tests/) — тесты атомарных операторов и методов.
 - [vscode-sclang/README.md](vscode-sclang/README.md) — расширение VS Code:
   подсветка StainlessC, языковой сервер (LSP), создание нового проекта,
-  сборка одиночных файлов и проектов по `sclang.project.json`, прошивка через
-  AVRDUDE и отладка через AVR-GDB.
+  сборка одиночных файлов и проектов по `sclang.project.json` (ELF/HEX/BIN),
+  пересборка, прошивка через AVRDUDE, отладка через AVR-GDB и форматирование
+  исходников.
 
 ## Состав репозитория
 
 - `gcc/` — исходники форка GCC 16.2.0: C-фронтенд с расширениями StainlessC,
   AVR-бэкенд и остальные компоненты;
 - `sclang-examples/`, `sclang-tests/` — примеры и тесты языка;
-- `vscode-sclang/` — исходники расширения VS Code (версия 0.9.2; LSP,
-  прошивка через AVRDUDE и отладка через AVR-GDB);
+- `vscode-sclang/` — исходники расширения VS Code (версия 0.9.3; LSP,
+  BIN/HEX, прошивка через AVRDUDE, отладка через AVR-GDB, форматирование);
 - `installer/` — скрипты сборки установщика StainlessC Toolchain для Windows.
 
 ## Установщик Windows
 
 В `installer/` находится проект сборки установщика (Inno Setup) для
 AVR8-тулчейна **StainlessC Toolchain**: компилятор StainlessC на базе
-GCC 16.2.0 + Binutils 2.47 + AVR-LibC 2.3.2 + AVRDUDE 8.3 + AVR-GDB 17.2.
+GCC 16.2.0 + Binutils 2.47 + AVR-LibC 2.3.2 + AVRDUDE 8.3 + AVR-GDB 17.2 +
+clang-format 23.1.8.
 Установщик кладёт runtime DLL MSYS2 внутрь тулчейна, убирает
 отладочную информацию из исполняемых файлов и AVR-архивов (включая DWARF5 из
 `libgcc.a`, который не понимает старый AVR-GDB 7.8), по желанию добавляет
@@ -179,7 +181,7 @@ GCC 16.2.0 + Binutils 2.47 + AVR-LibC 2.3.2 + AVRDUDE 8.3 + AVR-GDB 17.2.
 способом.
 
 Готовый установщик лежит в репозитории:
-[installer/dist/StainlessC-Toolchain-0.9.2-setup.exe](installer/dist/StainlessC-Toolchain-0.9.2-setup.exe).
+[installer/dist/StainlessC-Toolchain-0.9.3-setup.exe](installer/dist/StainlessC-Toolchain-0.9.3-setup.exe).
 Рядом находится файл с SHA-256. При пересборке скрипт обновляет установщик
 в `installer/dist/`. Установщик кладёт тексты лицензий и
 `THIRD-PARTY-NOTICES.md` в `<установка>\licenses`.
@@ -187,14 +189,16 @@ GCC 16.2.0 + Binutils 2.47 + AVR-LibC 2.3.2 + AVRDUDE 8.3 + AVR-GDB 17.2.
 В установщик встроен VSIX расширения VS Code; на странице дополнительных
 задач есть галочка **«Установить расширение StainlessC для VS Code»**. Если она
 отмечена и найден `code.cmd`, расширение ставится автоматически. Тот же VSIX
-лежит в репозитории: [vscode-sclang/StainlessC-0.9.2.vsix](vscode-sclang/StainlessC-0.9.2.vsix).
+лежит в репозитории: [vscode-sclang/StainlessC-0.9.3.vsix](vscode-sclang/StainlessC-0.9.3.vsix).
 
 Для прошивки используется встроенный в тулчейн AVRDUDE 8.3
 (`C:\sclang-toolchain\bin\avrdude.exe`); расширение умеет собирать свежий HEX
 и прошивать контроллер командами **Build and Flash** / **Flash HEX**.
 Для отладки в тулчейн входит AVR-GDB 17.2 (`C:\sclang-toolchain\bin\avr-gdb.exe`);
 расширение также может использовать внешний GDB из Atmel Studio, Microchip
-XC8 или `PATH`; путь можно задать в `sclang.gdbPath`.
+XC8 или `PATH`; путь можно задать в `sclang.gdbPath`. Для форматирования
+исходников в тулчейн включён `sclang-format` (обёртка над статическим
+clang-format 23.1.8).
 
 Подробности и команды сборки — в
 [installer/README.md](installer/README.md).
@@ -234,5 +238,6 @@ GCC распространяется под GNU GPLv3 и совместимым�
 `COPYING*` в корне. AVRDUDE 8.3 распространяется под GNU GPLv2 — см.
 `installer/licenses-README.txt` и файл `COPYING` в корне. AVR-GDB 17.2
 распространяется под GNU GPLv3 — см. `installer/licenses-README.txt` и
-`installer/vendor/gdb/README.md`. Расширение VS Code распространяется под
-MIT — см. `vscode-sclang/LICENSE`.
+`installer/vendor/gdb/README.md`. clang-format 23.1.8 распространяется под
+Apache-2.0 с LLVM Exception — см. `installer/vendor/sclang-format/README.md`.
+Расширение VS Code распространяется под MIT — см. `vscode-sclang/LICENSE`.

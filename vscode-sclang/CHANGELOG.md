@@ -1,5 +1,14 @@
 # Change Log
 
+## 0.9.6
+
+- Generate an assembly listing (`.lss`) alongside the ELF using `avr-objdump`.
+  It is controlled by the new `generateLss` manifest field and
+  `sclang.generateLss` setting, both enabled by default. Generated projects
+  include `"generateLss": true` next to `"generateHex"` and `"generateBin"`.
+- Clean and Rebuild now also remove `.lss` files; the build notification can
+  open the generated listing.
+
 ## 0.9.5
 
 - Add the **StainlessC: Blocking Report** command. It analyzes every generated

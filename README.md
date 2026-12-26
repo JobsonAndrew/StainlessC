@@ -176,9 +176,9 @@ C:\sclang-toolchain\bin\sclang-objcopy.cmd -O ihex system_timer.elf system_timer
 - `gcc/` — исходники форка GCC 16.2.0: C-фронтенд с расширениями StainlessC,
   AVR-бэкенд и остальные компоненты;
 - `sclang-examples/`, `sclang-tests/` — примеры и тесты языка;
-- `vscode-sclang/` — исходники расширения VS Code (версия 0.9.5; LSP,
-  BIN/HEX, прошивка через AVRDUDE, отладка через AVR-GDB, форматирование,
-  отчёт о блокирующих участках);
+- `vscode-sclang/` — исходники расширения VS Code (версия 0.9.6; LSP,
+  BIN/HEX/LSS, прошивка через AVRDUDE, отладка через AVR-GDB,
+  форматирование, отчёт о блокирующих участках);
 - `installer/` — скрипты сборки установщика StainlessC Toolchain для Windows.
 
 ## Установщик Windows
@@ -204,6 +204,9 @@ clang-format 23.1.8.
 **«Установить расширение StainlessC для VS Code»**. Если она отмечена и найден
 `code.cmd`, расширение ставится автоматически. Тот же VSIX лежит в репозитории:
 [vscode-sclang/StainlessC-0.9.5.vsix](vscode-sclang/StainlessC-0.9.5.vsix).
+
+Актуальная версия расширения — 0.9.6:
+[vscode-sclang/StainlessC-0.9.6.vsix](vscode-sclang/StainlessC-0.9.6.vsix).
 
 Для прошивки используется встроенный в тулчейн AVRDUDE 8.3
 (`C:\sclang-toolchain\bin\avrdude.exe`); расширение умеет собирать свежий HEX

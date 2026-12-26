@@ -8,6 +8,7 @@
   include `"generateLss": true` next to `"generateHex"` and `"generateBin"`.
 - Clean and Rebuild now also remove `.lss` files; the build notification can
   open the generated listing.
+- The Windows StainlessC Toolchain 0.9.6 now bundles this 0.9.6 extension VSIX.
 
 ## 0.9.5
 

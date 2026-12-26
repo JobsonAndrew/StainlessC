@@ -19,6 +19,7 @@
 - Annotate interrupt vector functions in blocking reports with AVR-LibC vector
   names, for example `__vector_16 (TIMER0_OVF_vect)`, using the selected MCU
   headers.
+- The Windows StainlessC Toolchain 0.9.5 now bundles this 0.9.5 extension VSIX.
 
 ## 0.9.4
 

@@ -194,18 +194,15 @@ clang-format 23.1.8.
 способом.
 
 Готовый установщик лежит в репозитории:
-[installer/dist/StainlessC-Toolchain-0.9.3-setup.exe](installer/dist/StainlessC-Toolchain-0.9.3-setup.exe).
+[installer/dist/StainlessC-Toolchain-0.9.5-setup.exe](installer/dist/StainlessC-Toolchain-0.9.5-setup.exe).
 Рядом находится файл с SHA-256. При пересборке скрипт обновляет установщик
 в `installer/dist/`. Установщик кладёт тексты лицензий и
 `THIRD-PARTY-NOTICES.md` в `<установка>\licenses`.
 
-В установщик 0.9.3 встроен VSIX расширения VS Code версии 0.9.3; на странице
+В установщик 0.9.5 встроен VSIX расширения VS Code версии 0.9.5; на странице
 дополнительных задач есть галочка
 **«Установить расширение StainlessC для VS Code»**. Если она отмечена и найден
 `code.cmd`, расширение ставится автоматически. Тот же VSIX лежит в репозитории:
-[vscode-sclang/StainlessC-0.9.3.vsix](vscode-sclang/StainlessC-0.9.3.vsix).
-
-Актуальная версия расширения — 0.9.5:
 [vscode-sclang/StainlessC-0.9.5.vsix](vscode-sclang/StainlessC-0.9.5.vsix).
 
 Для прошивки используется встроенный в тулчейн AVRDUDE 8.3

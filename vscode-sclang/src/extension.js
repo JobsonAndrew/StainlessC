@@ -28,6 +28,7 @@ let diagnosticsCollection;
 let mcuStatusBar;
 let flashStatusBar;
 let buildStatusBar;
+let rebuildStatusBar;
 let projectStatusBar;
 let isBuilding = false;
 let isFlashing = false;
@@ -151,7 +152,7 @@ function applyDiagnostics(result, sourceDir) {
 }
 
 function updateStatusBars() {
-    if (!mcuStatusBar || !buildStatusBar || !flashStatusBar) {
+    if (!mcuStatusBar || !buildStatusBar || !rebuildStatusBar || !flashStatusBar) {
         return;
     }
 
@@ -172,6 +173,10 @@ function updateStatusBars() {
         buildStatusBar.tooltip = 'StainlessC: build active file (Ctrl+Alt+B)';
         buildStatusBar.command = 'sclang.buildActive';
         buildStatusBar.show();
+        rebuildStatusBar.text = '$(refresh) Rebuild';
+        rebuildStatusBar.tooltip = 'StainlessC: rebuild active file or project (Ctrl+Alt+R)';
+        rebuildStatusBar.command = 'sclang.rebuild';
+        rebuildStatusBar.show();
         const programmer = String(config.get('programmer') || '').trim();
         flashStatusBar.text = '$(zap) Flash';
         flashStatusBar.tooltip = programmer
@@ -181,6 +186,7 @@ function updateStatusBars() {
         flashStatusBar.show();
     } else {
         buildStatusBar.hide();
+        rebuildStatusBar.hide();
         flashStatusBar.hide();
     }
 
@@ -1317,16 +1323,16 @@ function projectNameError(name, parentDirectory) {
     return undefined;
 }
 
-async function createProject() {
+async function requestProjectLocation(dialogTitle) {
     const parentSelection = await vscode.window.showOpenDialog({
         canSelectFiles: false,
         canSelectFolders: true,
         canSelectMany: false,
         openLabel: 'Select Parent Folder',
-        title: 'StainlessC: Select Parent Folder for New Project'
+        title: dialogTitle
     });
     if (!parentSelection || parentSelection.length === 0) {
-        return;
+        return undefined;
     }
     const parentDirectory = parentSelection[0].fsPath;
     const name = await vscode.window.showInputBox({
@@ -1335,16 +1341,58 @@ async function createProject() {
         validateInput: value => projectNameError(value, parentDirectory)
     });
     if (name === undefined) {
-        return;
+        return undefined;
     }
     const projectName = name.trim();
     const nameError = projectNameError(projectName, parentDirectory);
     if (nameError) {
         vscode.window.showErrorMessage(`StainlessC: ${nameError}`);
+        return undefined;
+    }
+    return {
+        parentDirectory,
+        projectName,
+        projectDirectory: path.join(parentDirectory, projectName)
+    };
+}
+
+async function showCreatedProject(projectName, projectDirectory, mainSourcePath, kind) {
+    const mainFileName = path.basename(mainSourcePath);
+    const action = await vscode.window.showInformationMessage(
+        `StainlessC: ${kind} "${projectName}" created at ${projectDirectory}`,
+        'Open Project',
+        `Open ${mainFileName}`
+    );
+    if (action === 'Open Project') {
+        await vscode.commands.executeCommand(
+            'vscode.openFolder',
+            vscode.Uri.file(projectDirectory),
+            true
+        );
+    } else if (action === `Open ${mainFileName}`) {
+        try {
+            const document = await vscode.workspace.openTextDocument(
+                vscode.Uri.file(mainSourcePath)
+            );
+            await vscode.window.showTextDocument(document);
+        } catch (error) {
+            vscode.window.showErrorMessage(
+                `StainlessC: cannot open ${mainFileName}: ${error.message}`
+            );
+        }
+    }
+}
+
+async function createProject() {
+    const location = await requestProjectLocation(
+        'StainlessC: Select Parent Folder for New Project'
+    );
+    if (!location) {
         return;
     }
-    const projectDirectory = path.join(parentDirectory, projectName);
+    const { parentDirectory, projectName, projectDirectory } = location;
     const sourceDirectory = path.join(projectDirectory, 'src');
+    const mainSourcePath = path.join(sourceDirectory, projectTemplate.MAIN_FILE_NAME);
     const mcu = String(
         getConfiguration(vscode.Uri.file(parentDirectory)).get('mcu') ||
         projectTemplate.DEFAULT_MCU
@@ -1361,7 +1409,7 @@ async function createProject() {
             'utf8'
         );
         fs.writeFileSync(
-            path.join(sourceDirectory, 'main.scl'),
+            mainSourcePath,
             projectTemplate.createMainSource(),
             'utf8'
         );
@@ -1389,29 +1437,48 @@ async function createProject() {
         return;
     }
 
-    const action = await vscode.window.showInformationMessage(
-        `StainlessC: project "${projectName}" created at ${projectDirectory}`,
-        'Open Project',
-        'Open main.scl'
+    await showCreatedProject(projectName, projectDirectory, mainSourcePath, 'project');
+}
+
+async function createEmptyProject() {
+    const location = await requestProjectLocation(
+        'StainlessC: Select Parent Folder for Empty Project'
     );
-    if (action === 'Open Project') {
-        await vscode.commands.executeCommand(
-            'vscode.openFolder',
-            vscode.Uri.file(projectDirectory),
-            true
-        );
-    } else if (action === 'Open main.scl') {
-        try {
-            const document = await vscode.workspace.openTextDocument(
-                vscode.Uri.file(path.join(sourceDirectory, 'main.scl'))
-            );
-            await vscode.window.showTextDocument(document);
-        } catch (error) {
-            vscode.window.showErrorMessage(
-                `StainlessC: cannot open main.scl: ${error.message}`
-            );
-        }
+    if (!location) {
+        return;
     }
+    const { projectName, projectDirectory } = location;
+    const mainSourcePath = path.join(projectDirectory, projectTemplate.MAIN_FILE_NAME);
+
+    let created = false;
+    try {
+        fs.mkdirSync(projectDirectory);
+        created = true;
+        fs.writeFileSync(
+            mainSourcePath,
+            projectTemplate.createEmptyMainSource(),
+            'utf8'
+        );
+    } catch (error) {
+        if (created) {
+            try {
+                fs.rmSync(projectDirectory, { recursive: true, force: true });
+            } catch (cleanupError) {
+                // Ignore cleanup errors and report the original failure.
+            }
+        }
+        vscode.window.showErrorMessage(
+            `StainlessC: cannot create empty project: ${error.message}`
+        );
+        return;
+    }
+
+    await showCreatedProject(
+        projectName,
+        projectDirectory,
+        mainSourcePath,
+        'empty project'
+    );
 }
 
 async function cleanOutput(argument) {
@@ -1747,6 +1814,13 @@ function activate(context) {
         vscode.StatusBarAlignment.Right,
         101
     );
+    rebuildStatusBar = vscode.window.createStatusBarItem(
+        vscode.StatusBarAlignment.Right,
+        100.5
+    );
+    rebuildStatusBar.text = '$(refresh) Rebuild';
+    rebuildStatusBar.tooltip = 'StainlessC: rebuild active file or project (Ctrl+Alt+R)';
+    rebuildStatusBar.command = 'sclang.rebuild';
     projectStatusBar = vscode.window.createStatusBarItem(
         vscode.StatusBarAlignment.Right,
         102
@@ -1761,8 +1835,10 @@ function activate(context) {
         mcuStatusBar,
         flashStatusBar,
         buildStatusBar,
+        rebuildStatusBar,
         projectStatusBar,
         vscode.commands.registerCommand('sclang.createProject', createProject),
+        vscode.commands.registerCommand('sclang.createEmptyProject', createEmptyProject),
         vscode.commands.registerCommand('sclang.buildActive', buildActive),
         vscode.commands.registerCommand('sclang.buildDebug', buildDebug),
         vscode.commands.registerCommand('sclang.buildProject', buildProject),

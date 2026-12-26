@@ -154,17 +154,17 @@ C:\sclang-toolchain\bin\sclang-objcopy.cmd -O ihex system_timer.elf system_timer
 - [sclang-examples/](sclang-examples/) — остальные примеры программ.
 - [sclang-tests/](sclang-tests/) — тесты атомарных операторов и методов.
 - [vscode-sclang/README.md](vscode-sclang/README.md) — расширение VS Code:
-  подсветка StainlessC, языковой сервер (LSP), создание нового проекта,
-  сборка одиночных файлов и проектов по `sclang.project.json` (ELF/HEX/BIN),
-  пересборка, прошивка через AVRDUDE, отладка через AVR-GDB и форматирование
-  исходников.
+  подсветка StainlessC, языковой сервер (LSP), создание нового и пустого
+  проекта, сборка одиночных файлов и проектов по `sclang.project.json`
+  (ELF/HEX/BIN), пересборка, прошивка через AVRDUDE, отладка через AVR-GDB и
+  форматирование исходников.
 
 ## Состав репозитория
 
 - `gcc/` — исходники форка GCC 16.2.0: C-фронтенд с расширениями StainlessC,
   AVR-бэкенд и остальные компоненты;
 - `sclang-examples/`, `sclang-tests/` — примеры и тесты языка;
-- `vscode-sclang/` — исходники расширения VS Code (версия 0.9.3; LSP,
+- `vscode-sclang/` — исходники расширения VS Code (версия 0.9.4; LSP,
   BIN/HEX, прошивка через AVRDUDE, отладка через AVR-GDB, форматирование);
 - `installer/` — скрипты сборки установщика StainlessC Toolchain для Windows.
 
@@ -186,10 +186,14 @@ clang-format 23.1.8.
 в `installer/dist/`. Установщик кладёт тексты лицензий и
 `THIRD-PARTY-NOTICES.md` в `<установка>\licenses`.
 
-В установщик встроен VSIX расширения VS Code; на странице дополнительных
-задач есть галочка **«Установить расширение StainlessC для VS Code»**. Если она
-отмечена и найден `code.cmd`, расширение ставится автоматически. Тот же VSIX
-лежит в репозитории: [vscode-sclang/StainlessC-0.9.3.vsix](vscode-sclang/StainlessC-0.9.3.vsix).
+В установщик 0.9.3 встроен VSIX расширения VS Code версии 0.9.3; на странице
+дополнительных задач есть галочка
+**«Установить расширение StainlessC для VS Code»**. Если она отмечена и найден
+`code.cmd`, расширение ставится автоматически. Тот же VSIX лежит в репозитории:
+[vscode-sclang/StainlessC-0.9.3.vsix](vscode-sclang/StainlessC-0.9.3.vsix).
+
+Актуальная версия расширения — 0.9.4:
+[vscode-sclang/StainlessC-0.9.4.vsix](vscode-sclang/StainlessC-0.9.4.vsix).
 
 Для прошивки используется встроенный в тулчейн AVRDUDE 8.3
 (`C:\sclang-toolchain\bin\avrdude.exe`); расширение умеет собирать свежий HEX

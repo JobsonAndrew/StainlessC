@@ -5,23 +5,27 @@
 AVR8-микроконтроллеры прямо из редактора.
 
 Для совместимости сохранены префикс `sclang` и старые идентификаторы: ID
-расширения `sclang.sclang`, настройки `sclang.*`, `sclang.project.json`,
-расширения файлов `.scl`/`.sclang`, флаг `-fsclang`. Каталог тулчейна по
-умолчанию — `~/sclang-toolchain` на macOS и `C:\sclang-toolchain` на Windows.
+расширения `sclang.sclang`, настройки `sclang.*`, `sclang.project.json`, флаг
+`-fsclang`. Основное расширение файлов — `.sclang`; `.scl` поддерживается для
+совместимости. Каталог тулчейна по умолчанию — `~/sclang-toolchain` на macOS
+и `C:\sclang-toolchain` на Windows.
 
 ## Возможности
 
-- Языковой режим **StainlessC** для файлов `.scl` и `.sclang`. В нём доступны
-  стандартная C-подсветка, контекстный указатель `self`, объявления/вызовы
-  методов вида `Point::sum(...)` и атомарные операторы `:=`, `@`, `@=`,
-  `@op=` и `@critical`.
+- Языковой режим **StainlessC** для файлов `.sclang` (основное расширение) и
+  `.scl` (совместимость). В нём доступны стандартная C-подсветка, контекстный
+  указатель `self`, объявления/вызовы методов вида `Point::sum(...)` и
+  атомарные операторы `:=`, `@`, `@=`, `@op=` и `@critical`.
 - Дополнительная подсветка StainlessC-конструкций (`self->`, `Type::method`,
   `:=`, `@=`, `@op=`, `@`, `@critical`) в обычных файлах `.c` и `.cpp` без
   смены языкового режима. В C/C++-файлах `self` подсвечивается только как
   `self->`, чтобы не затрагивать обычные идентификаторы `self`.
 - **Создание проекта с нуля.** Команда **StainlessC: Create New Project** создаёт
-  `sclang.project.json`, `src/main.scl`, `README.md` и `.gitignore`.
-- **Языковой сервер (LSP)** для файлов `.scl` и `.sclang`:
+  `sclang.project.json`, `src/main.sclang`, `README.md` и `.gitignore`.
+- **Создание пустого проекта.** Команда
+  **StainlessC: Create Empty Project** создаёт только `main.sclang` с пустым
+  `int main(void)`.
+- **Языковой сервер (LSP)** для файлов `.sclang` и `.scl`:
   - диагностика ошибок и предупреждений настоящим `avr-gcc -fsyntax-only`;
   - дополнение после `self->`, `объект.` и `объект->` (поля и методы структуры);
   - подсказки при наведении, переход к определению поля, метода, функции,
@@ -46,7 +50,7 @@ AVR8-микроконтроллеры прямо из редактора.
   - поддерживаются USBasp, Arduino as ISP, AVRISP mkII, STK500v2,
     USBtinyISP, Bus Pirate, Atmel-ICE и произвольные идентификаторы AVRDUDE.
 - Команда **StainlessC: Build Active File**:
-  - компилирует текущий `.c`/`.scl`/`.sclang` файл;
+  - компилирует текущий `.c`/`.sclang`/`.scl` файл;
   - собирает `.elf`, `.hex` и `.bin` (`.hex` и `.bin` управляются настройками
     `sclang.generateHex` и `sclang.generateBin`);
   - показывает ошибки и предупреждения компилятора в панели **Problems**;
@@ -58,23 +62,27 @@ AVR8-микроконтроллеры прямо из редактора.
   - ошибки компиляции всех файлов попадают в **Problems**.
 - Команда **StainlessC: Rebuild Firmware** удаляет ELF/HEX/BIN (и каталог
   `obj` проекта) и заново собирает прошивку; для проекта используется
-  `sclang.project.json`, иначе текущий файл.
+  `sclang.project.json`, иначе текущий файл. Команда доступна в заголовке
+  редактора, строке состояния, контекстном меню и по `Ctrl+Alt+R`.
 - Выбор микроконтроллера из списка всех AVR8-устройств, поддерживаемых
   компилятором. По умолчанию выбран `atmega328pb`.
-- Кнопки в строке состояния: текущий МК, **Flash**, **Build** и **Project**
-  (последняя появляется, когда найден `sclang.project.json`).
+- Кнопки в строке состояния: текущий МК, **Flash**, **Build**, **Rebuild** и
+  **Project** (последняя появляется, когда найден `sclang.project.json`).
 - Быстрый запуск сборки одиночного файла: `Ctrl+Alt+B`, кнопка `▶` в
-  заголовке файла `.scl`, контекстное меню проводника или палитра команд.
+  заголовке файла `.sclang`, контекстное меню проводника или палитра команд.
 - Быстрый запуск сборки проекта: `Ctrl+Alt+Shift+B`, кнопка `$(rocket)` в
   заголовке редактора, кнопка **Project** в строке состояния или палитра
   команд.
-- Быстрый запуск прошивки: кнопка `⚡` в заголовке файла `.scl`, кнопка
+- Быстрый запуск пересборки: `Ctrl+Alt+R`, кнопка `$(refresh)` в заголовке
+  редактора, кнопка **Rebuild** в строке состояния, контекстное меню или
+  палитра команд.
+- Быстрый запуск прошивки: кнопка `⚡` в заголовке файла `.sclang`, кнопка
   **Flash** в строке состояния, контекстное меню или палитра команд.
 - Команда **StainlessC: Clean Build Output** удаляет `.elf`/`.hex`/`.bin`
   текущего файла.
 - **Форматирование исходников** через `sclang-format` из тулчейна: стандартное
-  **Format Document** для `.scl`/`.sclang`, отдельная команда
-  **StainlessC: Format Document** для `.scl`/`.sclang` и `.c`/`.cpp`
+  **Format Document** для `.sclang`/`.scl`, отдельная команда
+  **StainlessC: Format Document** для `.sclang`/`.scl` и `.c`/`.cpp`
   (клавиши `Ctrl+Alt+F`, на macOS `Control+Option+F`), а также форматирование
   при сохранении (`editor.formatOnSave`).
 
@@ -94,7 +102,7 @@ AVR8-микроконтроллеры прямо из редактора.
 
 Команда **Rebuild Firmware** сама определяет проект по `sclang.project.json`.
 Если файл не входит в проект, она очищает и пересобирает только его.
-Стандартное **Format Document** для `.scl`/`.sclang` также доступно на
+Стандартное **Format Document** для `.sclang`/`.scl` также доступно на
 `Shift+Option+F` (macOS) или `Shift+Alt+F` (Windows/Linux).
 
 ## Требования
@@ -135,10 +143,10 @@ AVR8-микроконтроллеры прямо из редактора.
 Установить собранный `.vsix` из каталога расширения:
 
 ```bash
-code --install-extension ./StainlessC-0.9.3.vsix
+code --install-extension ./StainlessC-0.9.4.vsix
 ```
 
-(В Windows PowerShell: `code --install-extension .\StainlessC-0.9.3.vsix`.)
+(В Windows PowerShell: `code --install-extension .\StainlessC-0.9.4.vsix`.)
 Либо открыть VS Code → Extensions → `...` → **Install from VSIX...**.
 
 Установщик тулчейна может поставить расширение сам. На macOS это делает
@@ -146,11 +154,13 @@ code --install-extension ./StainlessC-0.9.3.vsix
 расширение StainlessC для VS Code»** на странице дополнительных задач, если
 найден CLI `code.cmd`). Если VS Code не найден или галочка снята, VSIX
 остаётся в `<установка>/extension/StainlessC.vsix` (на Windows — с обратными
-слешами) — его можно установить вручную командой выше.
+слешами) — его можно установить вручную командой выше. Текущий установщик
+тулчейна 0.9.3 ставит расширение версии 0.9.3; версия 0.9.4 ставится из VSIX
+выше.
 
 ## Создание проекта с нуля
 
-Выполните **StainlessC: Create New Project**:
+Команда **StainlessC: Create New Project** создаёт полный проект:
 
 1. выберите родительский каталог;
 2. введите имя проекта;
@@ -159,19 +169,39 @@ code --install-extension ./StainlessC-0.9.3.vsix
 ```text
 <проект>/
   sclang.project.json
-  src/main.scl
+  src/main.sclang
   README.md
   .gitignore
 ```
 
 В `sclang.project.json` подставляются текущий МК из `sclang.mcu` (по умолчанию
-`atmega328pb`) и `-DF_CPU=16000000UL`. `src/main.scl` содержит мигание
+`atmega328pb`) и `-DF_CPU=16000000UL`. `src/main.sclang` содержит мигание
 `PB0` через StainlessC-методы. После создания можно открыть проект, собрать его
 командой **Build Project** и прошить через **Build and Flash**.
 
+Команда **StainlessC: Create Empty Project** создаёт только каталог проекта с
+одним файлом `main.sclang`:
+
+```text
+<проект>/
+  main.sclang
+```
+
+Содержимое `main.sclang`:
+
+```c
+int main(void)
+{
+}
+```
+
+В пустом проекте нет `sclang.project.json`, `README.md` и `.gitignore`. Для
+сборки используйте **StainlessC: Build Active File**; манифест можно добавить
+позже, если понадобится многопроектная сборка.
+
 ## Сборка одиночного файла
 
-1. Откройте файл `.scl`, `.sclang` или `.c`.
+1. Откройте файл `.sclang`, `.scl` или `.c`.
 2. Нажмите `Ctrl+Alt+B`, кнопку `▶` в строке состояния или выполните команду
    **StainlessC: Build Active File**.
 3. Результат появится в каталоге `build` рядом с исходником:
@@ -179,16 +209,16 @@ code --install-extension ./StainlessC-0.9.3.vsix
    - `имя.hex` (если включена настройка `sclang.generateHex`);
    - `имя.bin` (если включена настройка `sclang.generateBin`).
 
-Например, для `blink328pb.scl` с МК `atmega328pb` появятся
+Например, для `blink328pb.sclang` с МК `atmega328pb` появятся
 `build/blink328pb.elf`, `build/blink328pb.hex` и `build/blink328pb.bin`.
 
-Расширение передаёт компилятору опцию `-x c`, поэтому файлы `.scl` и
-`.sclang` компилируются как C без дополнительных настроек. Компилятор StainlessC
+Расширение передаёт компилятору опцию `-x c`, поэтому файлы `.sclang` и
+`.scl` компилируются как C без дополнительных настроек. Компилятор StainlessC
 также распознаёт эти расширения напрямую.
 
 ## Сборка проекта
 
-Для проекта из нескольких файлов (например, прошивки с `main.scl` и
+Для проекта из нескольких файлов (например, прошивки с `main.sclang` и
 модулями) положите в корень проекта манифест `sclang.project.json`:
 
 ```json
@@ -196,7 +226,7 @@ code --install-extension ./StainlessC-0.9.3.vsix
   "name": "msphoenix",
   "mcu": "atmega328pb",
   "sources": [
-    "msphoenix/*.scl"
+    "msphoenix/*.sclang"
   ],
   "includeDirectories": [
     "msphoenix"
@@ -263,12 +293,12 @@ code --install-extension ./StainlessC-0.9.3.vsix
 clang-format 23.1.8, но корректно сохраняет операторы StainlessC `:=`, `@`,
 `@=`, `@op=`, `@critical` и методы структур.
 
-- Для файлов `.scl`/`.sclang` зарегистрирован провайдер форматирования:
+- Для файлов `.sclang`/`.scl` зарегистрирован провайдер форматирования:
   работает стандартное **Format Document** (`Shift+Option+F` на macOS,
   `Shift+Alt+F` на Windows/Linux), **Format on Save** (настройка VS Code
   `editor.formatOnSave`) и пункт контекстного меню.
 - Команда **StainlessC: Format Document** в палитре команд форматирует
-  текущий `.scl`/`.sclang`/`.c`/`.cpp` файл через `sclang-format` даже в том
+  текущий `.sclang`/`.scl`/`.c`/`.cpp` файл через `sclang-format` даже в том
   случае, когда стандартный форматтер для C/C++ не настроен. Она назначена на
   `Ctrl+Alt+F` (`Control+Option+F` на macOS).
 - Стиль берётся из проектного `.clang-format` / `_clang-format` (поиск идёт
@@ -286,7 +316,7 @@ macOS-тулчейне из [StainlessCmac](https://github.com/JobsonAndrew/Stai
 
 **StainlessC: Build and Flash** (`Ctrl+Alt+U`) собирает свежий HEX для
 текущего файла или проекта (даже если настройка `sclang.generateHex` выключена)
-и запускает AVRDUDE. Команда доступна через кнопку `⚡` в заголовке `.scl`,
+и запускает AVRDUDE. Команда доступна через кнопку `⚡` в заголовке `.sclang`,
 кнопку **Flash** в строке состояния, контекстное меню и палитру команд.
 
 **StainlessC: Flash HEX** (`Ctrl+Alt+Shift+U`) прошивает уже существующий HEX без
@@ -323,8 +353,8 @@ macOS-тулчейне из [StainlessCmac](https://github.com/JobsonAndrew/Stai
 
 ## Языковой сервер (LSP)
 
-Языковой сервер запускается автоматически при открытии файла `.scl` или
-`.sclang`. Он индексирует исходники проекта (по `sclang.project.json`) или
+Языковой сервер запускается автоматически при открытии файла `.sclang` или
+`.scl`. Он индексирует исходники проекта (по `sclang.project.json`) или
 файлы каталога открытого документа и использует настоящий компилятор StainlessC
 для диагностики.
 

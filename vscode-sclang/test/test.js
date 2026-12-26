@@ -263,6 +263,8 @@ function testAvrdudeHelpers() {
 function testProjectTemplate() {
     assert.strictEqual(projectTemplate.sanitizeOutputName('My Project!'), 'My_Project');
     assert.strictEqual(projectTemplate.sanitizeOutputName('???'), 'project');
+    assert.strictEqual(projectTemplate.DEFAULT_SOURCE_EXTENSION, '.sclang');
+    assert.strictEqual(projectTemplate.MAIN_FILE_NAME, 'main.sclang');
 
     const manifest = JSON.parse(projectTemplate.createManifest({
         name: 'My Project',
@@ -271,7 +273,7 @@ function testProjectTemplate() {
     assert.strictEqual(manifest.name, 'My Project');
     assert.strictEqual(manifest.mcu, 'atmega328pb');
     assert.strictEqual(manifest.outputName, 'My_Project');
-    assert.deepStrictEqual(manifest.sources, ['src/*.scl']);
+    assert.deepStrictEqual(manifest.sources, ['src/*.sclang']);
     assert.deepStrictEqual(manifest.includeDirectories, ['src']);
     assert.ok(manifest.compilerFlags.includes('-DF_CPU=16000000UL'));
     assert.strictEqual(manifest.generateHex, true);
@@ -282,11 +284,41 @@ function testProjectTemplate() {
     assert.ok(source.includes('Blink_t::toggle'));
     assert.ok(source.includes('self->port'));
     assert.ok(source.includes('_delay_ms(500)'));
+    assert.strictEqual(
+        projectTemplate.createEmptyMainSource(),
+        'int main(void)\n{\n}\n'
+    );
     const readme = projectTemplate.createReadme({ name: 'My Project' });
     assert.ok(readme.includes('Build Project'));
     assert.ok(readme.includes('.bin'));
     assert.ok(readme.includes('Run in AVR-GDB Simulator'));
     assert.strictEqual(projectTemplate.createGitignore(), 'build/\n');
+}
+
+function testExtensionManifest() {
+    const manifest = JSON.parse(
+        fs.readFileSync(path.join(extensionRoot, 'package.json'), 'utf8')
+    );
+    const language = manifest.contributes.languages.find(item => item.id === 'sclang');
+    assert.ok(language, 'the sclang language contribution must exist');
+    assert.deepStrictEqual(language.extensions, ['.sclang', '.scl']);
+    assert.ok(manifest.activationEvents.includes('onCommand:sclang.createEmptyProject'));
+    const emptyProjectCommand = manifest.contributes.commands.find(
+        item => item.command === 'sclang.createEmptyProject'
+    );
+    assert.ok(emptyProjectCommand, 'Create Empty Project command must be contributed');
+    assert.strictEqual(emptyProjectCommand.title, 'Create Empty Project');
+    const rebuildCommand = manifest.contributes.commands.find(
+        item => item.command === 'sclang.rebuild'
+    );
+    assert.ok(rebuildCommand, 'Rebuild command must be contributed');
+    assert.ok(rebuildCommand.icon, 'Rebuild command must have a toolbar icon');
+    for (const menu of ['editor/title', 'editor/context', 'explorer/context']) {
+        assert.ok(
+            manifest.contributes.menus[menu].some(item => item.command === 'sclang.rebuild'),
+            `rebuild must be available in the ${menu} menu`
+        );
+    }
 }
 
 function testDebugProtocolHelpers() {
@@ -569,11 +601,11 @@ async function testBuildOutputGeneration() {
 
     const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sclang-build-output-'));
     try {
-        const sourcePath = path.join(tempDir, 'main.scl');
+        const sourcePath = path.join(tempDir, 'main.sclang');
         const elfPath = path.join(tempDir, 'main.elf');
         const hexPath = path.join(tempDir, 'main.hex');
         const binPath = path.join(tempDir, 'main.bin');
-        fs.writeFileSync(sourcePath, 'int main(void) { return 0; }\n');
+        fs.writeFileSync(sourcePath, projectTemplate.createEmptyMainSource());
 
         const environment = testBuildEnvironment(toolchainPath);
         const compile = await compiler.runProcess(
@@ -648,6 +680,7 @@ async function testFormatter() {
     testDebugProtocolHelpers();
     testAvrdudeHelpers();
     testProjectTemplate();
+    testExtensionManifest();
     await testBuildOutputGeneration();
     await testFormatter();
     await testGrammar();

@@ -1,5 +1,14 @@
 # Change Log
 
+## 0.9.4
+
+- Make `.sclang` the default source extension for generated projects and list it
+  first in the language's file extensions; `.scl` remains supported.
+- Add **StainlessC: Create Empty Project**, which creates a project folder with
+  only `main.sclang` containing a minimal empty `int main(void)`.
+- Expose **Rebuild Firmware** in the editor title bar, status bar and context
+  menus in addition to the command palette and `Ctrl+Alt+R`.
+
 ## 0.9.3
 
 - Port the VS Code extension features from the macOS branch:

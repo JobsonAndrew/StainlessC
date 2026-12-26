@@ -2,7 +2,7 @@
   "name": "sclang",
   "displayName": "StainlessC",
   "description": "StainlessC language support for VS Code: syntax highlighting, LSP, one-click AVR builds, project builds, AVRDUDE flashing, AVR-GDB debugging and source formatting.",
-  "version": "0.9.3",
+  "version": "0.9.4",
   "publisher": "sclang",
   "license": "MIT",
   "repository": {
@@ -41,6 +41,7 @@
     "onLanguage:c",
     "onLanguage:cpp",
     "onCommand:sclang.createProject",
+    "onCommand:sclang.createEmptyProject",
     "onCommand:sclang.buildActive",
     "onCommand:sclang.buildDebug",
     "onCommand:sclang.buildProject",
@@ -65,8 +66,8 @@
           "sclang"
         ],
         "extensions": [
-          ".scl",
-          ".sclang"
+          ".sclang",
+          ".scl"
         ],
         "configuration": "./language-configuration.json"
       }
@@ -95,6 +96,12 @@
         "icon": "$(new-folder)"
       },
       {
+        "command": "sclang.createEmptyProject",
+        "title": "Create Empty Project",
+        "category": "StainlessC",
+        "icon": "$(new-file)"
+      },
+      {
         "command": "sclang.buildActive",
         "title": "Build Active File",
         "category": "StainlessC",
@@ -115,7 +122,8 @@
       {
         "command": "sclang.rebuild",
         "title": "Rebuild Firmware",
-        "category": "StainlessC"
+        "category": "StainlessC",
+        "icon": "$(refresh)"
       },
       {
         "command": "sclang.flash",
@@ -168,9 +176,14 @@
           "group": "navigation@2"
         },
         {
-          "command": "sclang.flash",
+          "command": "sclang.rebuild",
           "when": "resourceLangId == sclang",
           "group": "navigation@3"
+        },
+        {
+          "command": "sclang.flash",
+          "when": "resourceLangId == sclang",
+          "group": "navigation@4"
         }
       ],
       "editor/context": [
@@ -180,9 +193,14 @@
           "group": "sclang@1"
         },
         {
-          "command": "sclang.flash",
+          "command": "sclang.rebuild",
           "when": "resourceLangId == sclang || resourceLangId == c",
           "group": "sclang@2"
+        },
+        {
+          "command": "sclang.flash",
+          "when": "resourceLangId == sclang || resourceLangId == c",
+          "group": "sclang@3"
         }
       ],
       "explorer/context": [
@@ -192,9 +210,14 @@
           "group": "sclang@1"
         },
         {
-          "command": "sclang.flash",
+          "command": "sclang.rebuild",
           "when": "resourceLangId == sclang || resourceLangId == c",
           "group": "sclang@2"
+        },
+        {
+          "command": "sclang.flash",
+          "when": "resourceLangId == sclang || resourceLangId == c",
+          "group": "sclang@3"
         }
       ]
     },

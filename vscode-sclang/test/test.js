@@ -286,7 +286,13 @@ function testProjectTemplate() {
     assert.ok(source.includes('_delay_ms(500)'));
     assert.strictEqual(
         projectTemplate.createEmptyMainSource(),
-        'int main(void)\n{\n}\n'
+        '#include <avr/io.h>\n' +
+        '#include <stdint.h>\n' +
+        '\n' +
+        'int main(void)\n' +
+        '{\n' +
+        '    return 0;\n' +
+        '}\n'
     );
     const readme = projectTemplate.createReadme({ name: 'My Project' });
     assert.ok(readme.includes('Build Project'));

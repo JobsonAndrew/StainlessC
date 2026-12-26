@@ -4,8 +4,10 @@
 
 - Make `.sclang` the default source extension for generated projects and list it
   first in the language's file extensions; `.scl` remains supported.
-- Add **StainlessC: Create Empty Project**, which creates a project folder with
-  only `main.sclang` containing a minimal empty `int main(void)`.
+- Add **StainlessC: Create Empty Project**, which uses the same project layout
+  as Create New Project (`sclang.project.json`, `src/main.sclang`, README and
+  `.gitignore`) and generates a minimal `src/main.sclang` with required includes
+  and a basic `main`.
 - Expose **Rebuild Firmware** in the editor title bar, status bar and context
   menus in addition to the command palette and `Ctrl+Alt+R`.
 

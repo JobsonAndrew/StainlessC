@@ -1383,10 +1383,8 @@ async function showCreatedProject(projectName, projectDirectory, mainSourcePath,
     }
 }
 
-async function createProject() {
-    const location = await requestProjectLocation(
-        'StainlessC: Select Parent Folder for New Project'
-    );
+async function createProjectWithSource(dialogTitle, kind, mainSource) {
+    const location = await requestProjectLocation(dialogTitle);
     if (!location) {
         return;
     }
@@ -1408,11 +1406,7 @@ async function createProject() {
             projectTemplate.createManifest({ name: projectName, mcu }),
             'utf8'
         );
-        fs.writeFileSync(
-            mainSourcePath,
-            projectTemplate.createMainSource(),
-            'utf8'
-        );
+        fs.writeFileSync(mainSourcePath, mainSource, 'utf8');
         fs.writeFileSync(
             path.join(projectDirectory, 'README.md'),
             projectTemplate.createReadme({ name: projectName, mcu }),
@@ -1432,52 +1426,27 @@ async function createProject() {
             }
         }
         vscode.window.showErrorMessage(
-            `StainlessC: cannot create project: ${error.message}`
+            `StainlessC: cannot create ${kind}: ${error.message}`
         );
         return;
     }
 
-    await showCreatedProject(projectName, projectDirectory, mainSourcePath, 'project');
+    await showCreatedProject(projectName, projectDirectory, mainSourcePath, kind);
+}
+
+async function createProject() {
+    await createProjectWithSource(
+        'StainlessC: Select Parent Folder for New Project',
+        'project',
+        projectTemplate.createMainSource()
+    );
 }
 
 async function createEmptyProject() {
-    const location = await requestProjectLocation(
-        'StainlessC: Select Parent Folder for Empty Project'
-    );
-    if (!location) {
-        return;
-    }
-    const { projectName, projectDirectory } = location;
-    const mainSourcePath = path.join(projectDirectory, projectTemplate.MAIN_FILE_NAME);
-
-    let created = false;
-    try {
-        fs.mkdirSync(projectDirectory);
-        created = true;
-        fs.writeFileSync(
-            mainSourcePath,
-            projectTemplate.createEmptyMainSource(),
-            'utf8'
-        );
-    } catch (error) {
-        if (created) {
-            try {
-                fs.rmSync(projectDirectory, { recursive: true, force: true });
-            } catch (cleanupError) {
-                // Ignore cleanup errors and report the original failure.
-            }
-        }
-        vscode.window.showErrorMessage(
-            `StainlessC: cannot create empty project: ${error.message}`
-        );
-        return;
-    }
-
-    await showCreatedProject(
-        projectName,
-        projectDirectory,
-        mainSourcePath,
-        'empty project'
+    await createProjectWithSource(
+        'StainlessC: Select Parent Folder for Empty Project',
+        'empty project',
+        projectTemplate.createEmptyMainSource()
     );
 }
 

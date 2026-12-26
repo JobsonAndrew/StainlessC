@@ -23,8 +23,9 @@ AVR8-микроконтроллеры прямо из редактора.
 - **Создание проекта с нуля.** Команда **StainlessC: Create New Project** создаёт
   `sclang.project.json`, `src/main.sclang`, `README.md` и `.gitignore`.
 - **Создание пустого проекта.** Команда
-  **StainlessC: Create Empty Project** создаёт только `main.sclang` с пустым
-  `int main(void)`.
+  **StainlessC: Create Empty Project** создаёт ту же структуру проекта, что и
+  **Create New Project**, но `src/main.sclang` содержит только необходимые
+  `#include` и базовый `main`.
 - **Языковой сервер (LSP)** для файлов `.sclang` и `.scl`:
   - диагностика ошибок и предупреждений настоящим `avr-gcc -fsyntax-only`;
   - дополнение после `self->`, `объект.` и `объект->` (поля и методы структуры);
@@ -179,25 +180,32 @@ code --install-extension ./StainlessC-0.9.4.vsix
 `PB0` через StainlessC-методы. После создания можно открыть проект, собрать его
 командой **Build Project** и прошить через **Build and Flash**.
 
-Команда **StainlessC: Create Empty Project** создаёт только каталог проекта с
-одним файлом `main.sclang`:
+Команда **StainlessC: Create Empty Project** создаёт ту же структуру, что и
+**Create New Project**:
 
 ```text
 <проект>/
-  main.sclang
+  sclang.project.json
+  src/main.sclang
+  README.md
+  .gitignore
 ```
 
-Содержимое `main.sclang`:
+Отличие только в содержимом `src/main.sclang`: вместо демонстрационного
+`Blink_t` остаются необходимые include и базовый `main`:
 
 ```c
+#include <avr/io.h>
+#include <stdint.h>
+
 int main(void)
 {
+    return 0;
 }
 ```
 
-В пустом проекте нет `sclang.project.json`, `README.md` и `.gitignore`. Для
-сборки используйте **StainlessC: Build Active File**; манифест можно добавить
-позже, если понадобится многопроектная сборка.
+Манифест, README и `.gitignore` создаются теми же функциями, что и в полном
+проекте, поэтому пустой проект собирается через **Build Project**.
 
 ## Сборка одиночного файла
 

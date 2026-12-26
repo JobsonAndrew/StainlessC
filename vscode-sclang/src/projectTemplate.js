@@ -81,8 +81,12 @@ int main(void)
 }
 
 function createEmptyMainSource() {
-    return `int main(void)
+    return `#include <avr/io.h>
+#include <stdint.h>
+
+int main(void)
 {
+    return 0;
 }
 `;
 }

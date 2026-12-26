@@ -15,6 +15,8 @@ const avrdude = require('../src/avrdude');
 const formatter = require('../src/formatter');
 const projectTemplate = require('../src/projectTemplate');
 const MCUS = require('../src/mcus');
+const blockingReport = require('../src/blockingReport');
+const runBlockingReportTests = require('./blockingReport.test');
 
 const extensionRoot = path.resolve(__dirname, '..');
 
@@ -118,6 +120,21 @@ function testCompilerHelpers() {
     assert.strictEqual(projectCompileArgs[projectCompileArgs.length - 1], 'build\\obj\\main.o');
     assert.ok(projectCompileArgs.includes('C:\\proj\\src\\main.scl'));
 
+    const assemblyArgs = compiler.buildAssemblyArguments({
+        mcu: 'atmega328pb',
+        optimization: '-Os',
+        extraFlags: ['-DF_CPU=16000000UL', '-g1'],
+        includeDirectories: ['C:\\proj\\include'],
+        outputPath: 'build\\report.s',
+        sourcePath: 'C:\\proj\\src\\main.scl'
+    });
+    assert.ok(assemblyArgs.includes('-S'));
+    assert.ok(assemblyArgs.includes('-fsclang'));
+    assert.ok(assemblyArgs.includes('-IC:\\proj\\include'));
+    assert.ok(assemblyArgs.includes('-DF_CPU=16000000UL'));
+    assert.strictEqual(assemblyArgs[assemblyArgs.length - 1], 'build\\report.s');
+    assert.ok(assemblyArgs.includes('C:\\proj\\src\\main.scl'));
+
     const linkArgs = compiler.buildProjectLinkArguments({
         mcu: 'atmega328pb',
         optimization: '-Os',
@@ -133,6 +150,19 @@ function testCompilerHelpers() {
     assert.strictEqual(linkArgs[linkArgs.length - 1], 'build\\firmware.elf');
     assert.ok(MCUS.length > 300);
     assert.ok(MCUS.includes('atmega328pb'));
+
+    const vectorMacros = compiler.parseAvrVectorMacros([
+        '#define TIMER0_OVF_vect _VECTOR(16)',
+        '#define TIMER0_OVF_vect_num 16',
+        '#define SPI0_STC_vect_num 17',
+        '#define USART0_RX_vect _VECTOR(18)',
+        '#define USART0_RX_vect_num 18'
+    ].join('\n'));
+    assert.deepStrictEqual(vectorMacros, {
+        16: 'TIMER0_OVF_vect',
+        17: 'SPI0_STC_vect',
+        18: 'USART0_RX_vect'
+    });
 
     const checkArgs = compiler.buildSyntaxCheckArguments({
         mcu: 'atmega328pb',
@@ -314,15 +344,31 @@ function testExtensionManifest() {
     );
     assert.ok(emptyProjectCommand, 'Create Empty Project command must be contributed');
     assert.strictEqual(emptyProjectCommand.title, 'Create Empty Project');
+    assert.ok(manifest.activationEvents.includes('onCommand:sclang.blockingReport'));
+    const blockingReportCommand = manifest.contributes.commands.find(
+        item => item.command === 'sclang.blockingReport'
+    );
+    assert.ok(blockingReportCommand, 'Blocking Report command must be contributed');
+    assert.strictEqual(blockingReportCommand.title, 'Blocking Report');
     const rebuildCommand = manifest.contributes.commands.find(
         item => item.command === 'sclang.rebuild'
     );
     assert.ok(rebuildCommand, 'Rebuild command must be contributed');
     assert.ok(rebuildCommand.icon, 'Rebuild command must have a toolbar icon');
+    const cleanCommand = manifest.contributes.commands.find(
+        item => item.command === 'sclang.clean'
+    );
+    assert.ok(cleanCommand, 'Clear Build Output command must be contributed');
+    assert.strictEqual(cleanCommand.title, 'Clear Build Output');
+    assert.ok(cleanCommand.icon, 'Clear Build Output command must have a toolbar icon');
     for (const menu of ['editor/title', 'editor/context', 'explorer/context']) {
         assert.ok(
             manifest.contributes.menus[menu].some(item => item.command === 'sclang.rebuild'),
             `rebuild must be available in the ${menu} menu`
+        );
+        assert.ok(
+            manifest.contributes.menus[menu].some(item => item.command === 'sclang.clean'),
+            `clear build output must be available in the ${menu} menu`
         );
     }
 }
@@ -642,6 +688,93 @@ async function testBuildOutputGeneration() {
     }
 }
 
+async function testVectorQuery() {
+    const toolchainPath = compiler.resolveToolchainPath('');
+    const compilerPath = compiler.findTool(toolchainPath, 'avr-gcc');
+    if (!fs.existsSync(compilerPath)) {
+        console.log('Skipping vector query test: StainlessC toolchain not found.');
+        return;
+    }
+
+    const vectors = await compiler.queryAvrVectorNames(compilerPath, 'atmega328p', {
+        cwd: process.cwd(),
+        env: testBuildEnvironment(toolchainPath)
+    });
+    assert.strictEqual(vectors[16], 'TIMER0_OVF_vect');
+}
+
+async function testBlockingReportIntegration() {
+    const toolchainPath = compiler.resolveToolchainPath('');
+    const compilerPath = compiler.findTool(toolchainPath, 'avr-gcc');
+    if (!fs.existsSync(compilerPath)) {
+        console.log('Skipping blocking report integration test: StainlessC toolchain not found.');
+        return;
+    }
+
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sclang-blocking-report-'));
+    try {
+        const sourcePath = path.join(tempDir, 'blocking.sclang');
+        const asmPath = path.join(tempDir, 'blocking.s');
+        fs.writeFileSync(sourcePath, [
+            '#include <stdint.h>',
+            '',
+            'volatile uint8_t shared;',
+            '',
+            'uint8_t helper(uint8_t v);',
+            '',
+            'int main(void)',
+            '{',
+            '    shared @+= 1;',
+            '    @critical {',
+            '        shared = 2;',
+            '        shared = helper(1);',
+            '    }',
+            '    return 0;',
+            '}',
+            ''
+        ].join('\n'));
+
+        const result = await compiler.runProcess(
+            compilerPath,
+            compiler.buildAssemblyArguments({
+                mcu: 'atmega328pb',
+                optimization: '-Os',
+                extraFlags: ['-DF_CPU=16000000UL', '-g1'],
+                includeDirectories: [],
+                outputPath: asmPath,
+                sourcePath
+            }),
+            { cwd: tempDir, env: testBuildEnvironment(toolchainPath) }
+        );
+        assert.strictEqual(result.code, 0, result.stderr);
+
+        const text = fs.readFileSync(asmPath, 'utf8');
+        const analysis = blockingReport.analyzeBlockingFiles(
+            [{ file: sourcePath, text }],
+            {
+                fCpuInfo: blockingReport.extractFcpu([
+                    { value: '-DF_CPU=16000000UL', source: 'test' }
+                ])
+            }
+        );
+        assert.ok(analysis.regions.length >= 2);
+        assert.ok(analysis.regions.some(region => region.outermost));
+        assert.ok(
+            analysis.regions.some(region => region.location && region.location.line > 0),
+            'debug line information must be mapped to the generated regions'
+        );
+        assert.ok(
+            analysis.regions.some(region => region.calls.includes('helper')),
+            'the call inside @critical must be reported'
+        );
+        assert.ok(
+            analysis.regions.every(region => region.minBytes !== undefined && region.minBytes > 0)
+        );
+    } finally {
+        fs.rmSync(tempDir, { recursive: true, force: true });
+    }
+}
+
 async function testFormatter() {
     const input = 'stdin support for the formatter';
     const echoScript = "process.stdin.on('data', d => process.stdout.write(d));";
@@ -687,7 +820,10 @@ async function testFormatter() {
     testAvrdudeHelpers();
     testProjectTemplate();
     testExtensionManifest();
+    runBlockingReportTests();
     await testBuildOutputGeneration();
+    await testVectorQuery();
+    await testBlockingReportIntegration();
     await testFormatter();
     await testGrammar();
     await testAtomicHighlighting();

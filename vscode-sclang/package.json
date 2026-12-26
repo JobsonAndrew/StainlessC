@@ -1,8 +1,8 @@
 {
   "name": "sclang",
   "displayName": "StainlessC",
-  "description": "StainlessC language support for VS Code: syntax highlighting, LSP, one-click AVR builds, project builds, AVRDUDE flashing, AVR-GDB debugging and source formatting.",
-  "version": "0.9.4",
+  "description": "StainlessC language support for VS Code: syntax highlighting, LSP, one-click AVR builds, project builds, AVRDUDE flashing, AVR-GDB debugging, source formatting and critical-block delay reports.",
+  "version": "0.9.5",
   "publisher": "sclang",
   "license": "MIT",
   "repository": {
@@ -46,6 +46,7 @@
     "onCommand:sclang.buildDebug",
     "onCommand:sclang.buildProject",
     "onCommand:sclang.rebuild",
+    "onCommand:sclang.blockingReport",
     "onCommand:sclang.flash",
     "onCommand:sclang.flashHex",
     "onCommand:sclang.simulate",
@@ -126,6 +127,11 @@
         "icon": "$(refresh)"
       },
       {
+        "command": "sclang.blockingReport",
+        "title": "Blocking Report",
+        "category": "StainlessC"
+      },
+      {
         "command": "sclang.flash",
         "title": "Build and Flash",
         "category": "StainlessC",
@@ -153,7 +159,7 @@
       },
       {
         "command": "sclang.clean",
-        "title": "Clean Build Output",
+        "title": "Clear Build Output",
         "category": "StainlessC",
         "icon": "$(trash)"
       },
@@ -171,19 +177,24 @@
           "group": "navigation@1"
         },
         {
+          "command": "sclang.clean",
+          "when": "resourceLangId == sclang",
+          "group": "navigation@2"
+        },
+        {
           "command": "sclang.buildProject",
           "when": "sclang.projectAvailable",
-          "group": "navigation@2"
+          "group": "navigation@3"
         },
         {
           "command": "sclang.rebuild",
           "when": "resourceLangId == sclang",
-          "group": "navigation@3"
+          "group": "navigation@4"
         },
         {
           "command": "sclang.flash",
           "when": "resourceLangId == sclang",
-          "group": "navigation@4"
+          "group": "navigation@5"
         }
       ],
       "editor/context": [
@@ -193,14 +204,19 @@
           "group": "sclang@1"
         },
         {
-          "command": "sclang.rebuild",
+          "command": "sclang.clean",
           "when": "resourceLangId == sclang || resourceLangId == c",
           "group": "sclang@2"
         },
         {
-          "command": "sclang.flash",
+          "command": "sclang.rebuild",
           "when": "resourceLangId == sclang || resourceLangId == c",
           "group": "sclang@3"
+        },
+        {
+          "command": "sclang.flash",
+          "when": "resourceLangId == sclang || resourceLangId == c",
+          "group": "sclang@4"
         }
       ],
       "explorer/context": [
@@ -210,14 +226,19 @@
           "group": "sclang@1"
         },
         {
-          "command": "sclang.rebuild",
+          "command": "sclang.clean",
           "when": "resourceLangId == sclang || resourceLangId == c",
           "group": "sclang@2"
         },
         {
-          "command": "sclang.flash",
+          "command": "sclang.rebuild",
           "when": "resourceLangId == sclang || resourceLangId == c",
           "group": "sclang@3"
+        },
+        {
+          "command": "sclang.flash",
+          "when": "resourceLangId == sclang || resourceLangId == c",
+          "group": "sclang@4"
         }
       ]
     },

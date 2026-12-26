@@ -26,6 +26,11 @@ StainlessC вдохновлён языком **Cg** (C for Graphics) от **NVID
 критический участок явным, а компилятор сам сохраняет и восстанавливает `SREG`
 и маскирует прерывания на время атомарной части.
 
+Задержки критических блоков можно измерить в расширении VS Code: команда
+**StainlessC: Blocking Report** находит сгенерированные участки атомарных
+операторов и `@critical` и показывает минимальную и максимальную задержку
+прерываний в тактах и времени.
+
 Если не использовать новые конструкции, программа компилируется как обычный
 C23.
 
@@ -163,16 +168,17 @@ C:\sclang-toolchain\bin\sclang-objcopy.cmd -O ihex system_timer.elf system_timer
 - [vscode-sclang/README.md](vscode-sclang/README.md) — расширение VS Code:
   подсветка StainlessC, языковой сервер (LSP), создание нового и пустого
   проекта, сборка одиночных файлов и проектов по `sclang.project.json`
-  (ELF/HEX/BIN), пересборка, прошивка через AVRDUDE, отладка через AVR-GDB и
-  форматирование исходников.
+  (ELF/HEX/BIN), пересборка, очистка, отчёт о блокирующих участках, прошивка
+  через AVRDUDE, отладка через AVR-GDB и форматирование исходников.
 
 ## Состав репозитория
 
 - `gcc/` — исходники форка GCC 16.2.0: C-фронтенд с расширениями StainlessC,
   AVR-бэкенд и остальные компоненты;
 - `sclang-examples/`, `sclang-tests/` — примеры и тесты языка;
-- `vscode-sclang/` — исходники расширения VS Code (версия 0.9.4; LSP,
-  BIN/HEX, прошивка через AVRDUDE, отладка через AVR-GDB, форматирование);
+- `vscode-sclang/` — исходники расширения VS Code (версия 0.9.5; LSP,
+  BIN/HEX, прошивка через AVRDUDE, отладка через AVR-GDB, форматирование,
+  отчёт о блокирующих участках);
 - `installer/` — скрипты сборки установщика StainlessC Toolchain для Windows.
 
 ## Установщик Windows
@@ -199,8 +205,8 @@ clang-format 23.1.8.
 `code.cmd`, расширение ставится автоматически. Тот же VSIX лежит в репозитории:
 [vscode-sclang/StainlessC-0.9.3.vsix](vscode-sclang/StainlessC-0.9.3.vsix).
 
-Актуальная версия расширения — 0.9.4:
-[vscode-sclang/StainlessC-0.9.4.vsix](vscode-sclang/StainlessC-0.9.4.vsix).
+Актуальная версия расширения — 0.9.5:
+[vscode-sclang/StainlessC-0.9.5.vsix](vscode-sclang/StainlessC-0.9.5.vsix).
 
 Для прошивки используется встроенный в тулчейн AVRDUDE 8.3
 (`C:\sclang-toolchain\bin\avrdude.exe`); расширение умеет собирать свежий HEX

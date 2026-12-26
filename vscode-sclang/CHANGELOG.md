@@ -1,5 +1,25 @@
 # Change Log
 
+## 0.9.5
+
+- Add the **StainlessC: Blocking Report** command. It analyzes every generated
+  atomic-operator and `@critical` mask region in the current project or source
+  file, prints min/max code size and min/max interrupt delay, marks nested
+  regions and regions with calls, and reports loops as unbounded on the maximum
+  path.
+- Read `F_CPU` from the effective `-DF_CPU=...` compiler flag (settings and
+  project manifest) and fall back to 16 MHz when it is not defined.
+- Use `-g1` debug line information for source locations in the report. The
+  report uses classic AVR8 instruction timing and pre-link assembly; called
+  function bodies are not expanded.
+- Render blocking-region details and the summary as aligned tables; source
+  paths are shown relative to the project or source directory when possible.
+- Expose **Clear Build Output** next to Build in the status bar, editor title and
+  context menus. For projects it also removes the project `obj` directory.
+- Annotate interrupt vector functions in blocking reports with AVR-LibC vector
+  names, for example `__vector_16 (TIMER0_OVF_vect)`, using the selected MCU
+  headers.
+
 ## 0.9.4
 
 - Make `.sclang` the default source extension for generated projects and list it

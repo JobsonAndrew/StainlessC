@@ -160,6 +160,8 @@ C:\sclang-toolchain\bin\sclang-objcopy.cmd -O ihex system_timer.elf system_timer
   атомарных операторов и текущих ограничений реализации.
 - [STAINLESSC-DIFFERENCES.md](STAINLESSC-DIFFERENCES.md) — краткая сводка отличий от
   обычного C, примеры и команды сборки.
+- [STAINLESSC-PROMPT.md](STAINLESSC-PROMPT.md) — готовый промпт для перевода
+  существующего C-кода на StainlessC.
 - [sclang-examples/system_timer.sclang](sclang-examples/system_timer.sclang) —
   **основной демонстрационный пример**: система программных таймеров на Timer0,
   все расширения StainlessC и подробные комментарии в одном файле.

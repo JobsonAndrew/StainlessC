@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
     Собирает установщик StainlessC AVR8 Toolchain (Inno Setup).
 
@@ -233,7 +233,7 @@ Write-Host ("  VSIX расширения VS Code: {0} -> extension\StainlessC.vs
 
 $docsDir = Join-Path $StageDir 'docs'
 New-Item -ItemType Directory -Force -Path $docsDir | Out-Null
-foreach ($doc in 'STAINLESSC.md', 'STAINLESSC-DIFFERENCES.md', 'README.md') {
+foreach ($doc in 'STAINLESSC.md', 'STAINLESSC-DIFFERENCES.md', 'STAINLESSC-PROMPT.md', 'README.md') {
     $source = Join-Path $RepoRoot $doc
     if (Test-Path -LiteralPath $source) {
         Copy-Item -LiteralPath $source -Destination (Join-Path $docsDir $doc) -Force
